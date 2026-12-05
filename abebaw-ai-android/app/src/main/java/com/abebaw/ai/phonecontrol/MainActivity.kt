@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -33,9 +35,9 @@ class MainActivity : Activity() {
 
     
     private var reviewedTask = ""
-
-    private val chatHistory =
-        mutableListOf<Pair<String, String>>()
+private val preferences by lazy {
+    getSharedPreferences("ABEB_AW_AI_MEMORY", Context.MODE_PRIVATE)
+}
 
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -200,8 +202,9 @@ class MainActivity : Activity() {
                     )
                     .setNegativeButton("CANCEL", null)
                     .setPositiveButton("CLEAR") { _, _ ->
-                        chatHistory.clear()
-                        renderChatHistory()
+            chatHistory.clear()
+saveChatHistory()
+renderChatHistory()
 
                         Toast.makeText(
                             this@MainActivity,
@@ -293,9 +296,64 @@ class MainActivity : Activity() {
 
         setContentView(pageScroll)
 
-        renderChatHistory()
+loadChatHistory()
+renderChatHistory()
+    }
+private fun saveChatHistory() {
+    val jsonArray = JSONArray()
+
+    chatHistory.forEach { (speaker, message) ->
+        val item = JSONObject()
+        item.put("speaker", speaker)
+        item.put("message", message)
+        jsonArray.put(item)
     }
 
+    preferences.edit()
+        .putString("saved_messages", jsonArray.toString())
+        .apply()
+}pprivate fun loadChatHistory() {
+    chatHistory.clear()
+
+    val saved = preferences.getString("saved_messages", null)
+        ?: return
+
+    try {
+        val jsonArray = JSONArray(saved)
+
+        for (i in 0 until jsonArray.length()) {
+            val item = jsonArray.getJSONObject(i)
+
+            val speaker = item.getString("speaker")
+            val message = item.getString("message")
+
+            chatHistory.add(speaker to message)
+        }
+    } catch (error: Exception) {
+        chatHistory.clear()
+    }
+}
+    rivate fun loadChatHistory() {
+    chatHistory.clear()
+
+    val saved = preferences.getString("saved_messages", null)
+        ?: return
+
+    try {
+        val jsonArray = JSONArray(saved)
+
+        for (i in 0 until jsonArray.length()) {
+            val item = jsonArray.getJSONObject(i)
+
+            val speaker = item.getString("speaker")
+            val message = item.getString("message")
+
+            chatHistory.add(speaker to message)
+        }
+    } catch (error: Exception) {
+        chatHistory.clear()
+    }
+}
     private fun renderChatHistory() {
         chatMessages.removeAllViews()
 
@@ -428,7 +486,8 @@ class MainActivity : Activity() {
         }
 
         chatHistory.add("YOU" to message)
-        renderChatHistory()
+renderChatHistory()
+saveChatHistory()
 
         val conversation = chatHistory
             .takeLast(12)
@@ -502,14 +561,14 @@ class MainActivity : Activity() {
                     )
                 }
 
-                runOnUiThread {
-                    chatHistory.add("ABEB AW AI" to reply)
+                runOnUiThread {chatHistory.add("ABEB AW AI" to reply)
 
-                    while (chatHistory.size > 24) {
-                        chatHistory.removeAt(0)
-                    }
+while (chatHistory.size > 24) {
+    chatHistory.removeAt(0)
+}
 
-                    renderChatHistory()
+saveChatHistory()
+renderChatHistory()
 
                     taskInput.setText("")
 
@@ -529,6 +588,7 @@ class MainActivity : Activity() {
                         chatHistory.removeAt(
                             chatHistory.lastIndex
                         )
+                        saveChatHistory()
                     }
 
                     renderChatHistory()
