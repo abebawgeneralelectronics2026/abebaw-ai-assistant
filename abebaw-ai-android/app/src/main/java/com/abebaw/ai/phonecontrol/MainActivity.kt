@@ -35,6 +35,8 @@ class MainActivity : Activity() {
 
     
     private var reviewedTask = ""
+    private val chatHistory =
+    mutableListOf<Pair<String, String>>()
 private val preferences by lazy {
     getSharedPreferences("ABEB_AW_AI_MEMORY", Context.MODE_PRIVATE)
 }
@@ -299,6 +301,7 @@ renderChatHistory()
 loadChatHistory()
 renderChatHistory()
     }
+
 private fun saveChatHistory() {
     val jsonArray = JSONArray()
 
@@ -312,28 +315,9 @@ private fun saveChatHistory() {
     preferences.edit()
         .putString("saved_messages", jsonArray.toString())
         .apply()
-}pprivate fun loadChatHistory() {
-    chatHistory.clear()
-
-    val saved = preferences.getString("saved_messages", null)
-        ?: return
-
-    try {
-        val jsonArray = JSONArray(saved)
-
-        for (i in 0 until jsonArray.length()) {
-            val item = jsonArray.getJSONObject(i)
-
-            val speaker = item.getString("speaker")
-            val message = item.getString("message")
-
-            chatHistory.add(speaker to message)
-        }
-    } catch (error: Exception) {
-        chatHistory.clear()
-    }
 }
-    rivate fun loadChatHistory() {
+
+private fun loadChatHistory() {
     chatHistory.clear()
 
     val saved = preferences.getString("saved_messages", null)
@@ -344,7 +328,6 @@ private fun saveChatHistory() {
 
         for (i in 0 until jsonArray.length()) {
             val item = jsonArray.getJSONObject(i)
-
             val speaker = item.getString("speaker")
             val message = item.getString("message")
 
@@ -561,7 +544,8 @@ saveChatHistory()
                     )
                 }
 
-                runOnUiThread {chatHistory.add("ABEB AW AI" to reply)
+                runOnUiThread {
+    chatHistory.add("ABEB AW AI" to reply)
 
 while (chatHistory.size > 24) {
     chatHistory.removeAt(0)
