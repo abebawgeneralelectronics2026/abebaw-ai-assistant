@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -30,8 +31,12 @@ class MainActivity : Activity() {
     private lateinit var askButton: Button
     private lateinit var thinkingText: TextView
 
+    
     private var reviewedTask = ""
-    private val chatHistory = mutableListOf<Pair<String, String>>()
+
+    private val chatHistory =
+        mutableListOf<Pair<String, String>>()
+
     private val executor = Executors.newSingleThreadExecutor()
 
     private val workerUrl =
@@ -39,11 +44,11 @@ class MainActivity : Activity() {
 
     private val gold = Color.rgb(212, 175, 55)
     private val white = Color.WHITE
-    private val background = Color.rgb(16, 21, 34)
+    private val backgroundColor = Color.rgb(16, 21, 34)
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
     private fun roundedBackground(
         color: Int,
         radius: Int
@@ -60,11 +65,17 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(20), dp(18), dp(20))
-            setBackgroundColor(background)
+            setBackgroundColor(backgroundColor)
         }
 
         val pageScroll = ScrollView(this)
-        pageScroll.addView(root)
+        pageScroll.addView(
+    root,
+    ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    )
+)
 
         fun addText(
             value: String,
@@ -80,11 +91,14 @@ class MainActivity : Activity() {
             }
         }
 
-        root.addView(addText("ABEB AW AI", 30f, gold).apply {
-            typeface = Typeface.DEFAULT_BOLD
-        })
+        root.addView(
+            addText("ABEB AW AI", 30f, gold).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
 
         root.addView(addText("YOUR AI ASSISTANT", 16f, white))
+
         root.addView(
             addText(
                 "Your assistant. Your choices. Your control.",
@@ -93,9 +107,11 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(addText("CHAT", 23f, gold).apply {
-            typeface = Typeface.DEFAULT_BOLD
-        })
+        root.addView(
+            addText("CHAT", 23f, gold).apply {
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        )
 
         chatScroll = ScrollView(this).apply {
             isFillViewport = true
@@ -112,7 +128,7 @@ class MainActivity : Activity() {
 
         chatScroll.addView(
             chatMessages,
-            ScrollView.LayoutParams(
+            ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
@@ -134,8 +150,9 @@ class MainActivity : Activity() {
             gold
         ).apply {
             gravity = Gravity.START
-            visibility = android.view.View.GONE
+            visibility = View.GONE
         }
+
         root.addView(thinkingText)
 
         taskInput = EditText(this).apply {
@@ -165,12 +182,16 @@ class MainActivity : Activity() {
 
         askButton = Button(this).apply {
             text = "SEND MESSAGE"
-            setOnClickListener { sendMessage() }
+            setOnClickListener {
+                sendMessage()
+            }
         }
+
         root.addView(askButton)
 
         val clearChatButton = Button(this).apply {
             text = "CLEAR CHAT HISTORY"
+
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Clear conversation?")
@@ -181,6 +202,7 @@ class MainActivity : Activity() {
                     .setPositiveButton("CLEAR") { _, _ ->
                         chatHistory.clear()
                         renderChatHistory()
+
                         Toast.makeText(
                             this@MainActivity,
                             "Chat history cleared.",
@@ -190,12 +212,16 @@ class MainActivity : Activity() {
                     .show()
             }
         }
+
         root.addView(clearChatButton)
 
-        root.addView(addText("TASK APPROVAL", 21f, gold))
+        root.addView(
+            addText("TASK APPROVAL", 21f, gold)
+        )
 
         val reviewButton = Button(this).apply {
             text = "REVIEW TASK"
+
             setOnClickListener {
                 val task = taskInput.text.toString().trim()
 
@@ -207,13 +233,16 @@ class MainActivity : Activity() {
                     ).show()
                 } else {
                     reviewedTask = task
+
                     preview.text =
                         "TASK REVIEW\n\nYour request:\n$task\n\n" +
                         "Demonstration only. No phone action will be performed."
+
                     approveButton.isEnabled = true
                 }
             }
         }
+
         root.addView(reviewButton)
 
         preview = addText(
@@ -227,22 +256,30 @@ class MainActivity : Activity() {
         approveButton = Button(this).apply {
             text = "APPROVE DEMO"
             isEnabled = false
+
             setOnClickListener {
-                if (reviewedTask.isNotEmpty()) confirmApproval()
+                if (reviewedTask.isNotEmpty()) {
+                    confirmApproval()
+                }
             }
         }
+
         root.addView(approveButton)
 
         val cancelButton = Button(this).apply {
             text = "CANCEL"
+
             setOnClickListener {
                 reviewedTask = ""
                 taskInput.setText("")
+
                 preview.text =
                     "Task cancelled. No phone action was performed."
+
                 approveButton.isEnabled = false
             }
         }
+
         root.addView(cancelButton)
 
         root.addView(
@@ -264,12 +301,21 @@ class MainActivity : Activity() {
 
         if (chatHistory.isEmpty()) {
             val welcome = TextView(this).apply {
-                text = "Welcome to ABEB AW AI!\n\nHow can I help you today?"
+                text =
+                    "Welcome to ABEB AW AI!\n\nHow can I help you today?"
+
                 textSize = 16f
                 setTextColor(white)
                 gravity = Gravity.CENTER
-                setPadding(dp(12), dp(35), dp(12), dp(35))
+
+                setPadding(
+                    dp(12),
+                    dp(35),
+                    dp(12),
+                    dp(35)
+                )
             }
+
             chatMessages.addView(welcome)
             return
         }
@@ -282,7 +328,14 @@ class MainActivity : Activity() {
                 text = message
                 textSize = 16f
                 setTextColor(white)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+
+                setPadding(
+                    dp(14),
+                    dp(12),
+                    dp(14),
+                    dp(12)
+                )
+
                 background = roundedBackground(
                     if (isUser) {
                         Color.rgb(65, 83, 112)
@@ -291,20 +344,43 @@ class MainActivity : Activity() {
                     },
                     16
                 )
+
+                maxWidth = dp(290)
             }
 
             val label = TextView(this).apply {
                 text = if (isUser) "YOU" else "ABEB AW AI"
                 textSize = 12f
-                setTextColor(if (isUser) gold else white)
+
+                setTextColor(
+                    if (isUser) gold else white
+                )
+
                 typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(5), dp(5), dp(5), dp(5))
-                gravity = if (isUser) Gravity.END else Gravity.START
+
+                setPadding(
+                    dp(5),
+                    dp(5),
+                    dp(5),
+                    dp(5)
+                )
+
+                gravity = if (isUser) {
+                    Gravity.END
+                } else {
+                    Gravity.START
+                }
             }
 
             val messageGroup = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = if (isUser) Gravity.END else Gravity.START
+
+                gravity = if (isUser) {
+                    Gravity.END
+                } else {
+                    Gravity.START
+                }
+
                 addView(
                     label,
                     LinearLayout.LayoutParams(
@@ -312,14 +388,13 @@ class MainActivity : Activity() {
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     )
                 )
+
                 addView(
                     bubble,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        maxWidth = dp(290)
-                    }
+                    )
                 )
             }
 
@@ -348,6 +423,7 @@ class MainActivity : Activity() {
                 "Please write a message first.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
@@ -364,7 +440,7 @@ class MainActivity : Activity() {
 
         askButton.isEnabled = false
         askButton.text = "SENDING..."
-        thinkingText.visibility = android.view.View.VISIBLE
+        thinkingText.visibility = View.VISIBLE
 
         executor.execute {
             try {
@@ -375,6 +451,7 @@ class MainActivity : Activity() {
                 connection.connectTimeout = 20000
                 connection.readTimeout = 120000
                 connection.doOutput = true
+
                 connection.setRequestProperty(
                     "Content-Type",
                     "application/json; charset=UTF-8"
@@ -384,11 +461,11 @@ class MainActivity : Activity() {
                     put("message", conversation)
                 }
 
-                connection.outputStream.bufferedWriter(
-                    Charsets.UTF_8
-                ).use {
-                    it.write(requestBody.toString())
-                }
+                connection.outputStream
+                    .bufferedWriter(Charsets.UTF_8)
+                    .use {
+                        it.write(requestBody.toString())
+                    }
 
                 val status = connection.responseCode
 
@@ -420,7 +497,9 @@ class MainActivity : Activity() {
                 val reply = responseJson.optString("reply", "")
 
                 if (reply.isBlank()) {
-                    throw Exception("The AI returned an empty response.")
+                    throw Exception(
+                        "The AI returned an empty response."
+                    )
                 }
 
                 runOnUiThread {
@@ -431,29 +510,37 @@ class MainActivity : Activity() {
                     }
 
                     renderChatHistory()
+
                     taskInput.setText("")
-                    thinkingText.visibility = android.view.View.GONE
+
+                    thinkingText.visibility = View.GONE
                     askButton.isEnabled = true
                     askButton.text = "SEND MESSAGE"
                 }
 
             } catch (error: Exception) {
+
                 runOnUiThread {
+
                     if (
                         chatHistory.isNotEmpty() &&
                         chatHistory.last() == ("YOU" to message)
                     ) {
-                        chatHistory.removeAt(chatHistory.lastIndex)
+                        chatHistory.removeAt(
+                            chatHistory.lastIndex
+                        )
                     }
 
                     renderChatHistory()
-                    thinkingText.visibility = android.view.View.GONE
+
+                    thinkingText.visibility = View.GONE
                     askButton.isEnabled = true
                     askButton.text = "SEND MESSAGE"
 
                     Toast.makeText(
                         this,
-                        error.message ?: "Connection error. Please try again.",
+                        error.message
+                            ?: "Connection error. Please try again.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -463,12 +550,23 @@ class MainActivity : Activity() {
 
     private fun isSensitiveTask(task: String): Boolean {
         val words = listOf(
-            "delete", "remove", "erase", "format",
-            "reset", "password", "security", "settings",
-            "uninstall", "payment", "transfer", "money"
+            "delete",
+            "remove",
+            "erase",
+            "format",
+            "reset",
+            "password",
+            "security",
+            "settings",
+            "uninstall",
+            "payment",
+            "transfer",
+            "money"
         )
 
-        return words.any { task.lowercase().contains(it) }
+        return words.any {
+            task.lowercase().contains(it)
+        }
     }
 
     private fun confirmApproval() {
@@ -481,6 +579,7 @@ class MainActivity : Activity() {
             )
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("APPROVE") { _, _ ->
+
                 if (isSensitiveTask(reviewedTask)) {
                     confirmSensitiveTask()
                 } else {
