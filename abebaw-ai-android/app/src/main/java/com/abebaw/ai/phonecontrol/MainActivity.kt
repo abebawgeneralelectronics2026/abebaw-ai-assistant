@@ -26,7 +26,7 @@ class MainActivity : Activity() {
     private lateinit var askButton: Button
 
     private var reviewedTask = ""
-
+    private val chatHistory = mutableListOf<Pair<String, String>>()
     private val executor = Executors.newSingleThreadExecutor()
 
     private val workerUrl =
@@ -44,11 +44,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(root)
 
-        fun addText(
-            value: String,
-            size: Float,
-            color: Int
-        ): TextView {
+        fun addText(value: String, size: Float, color: Int): TextView {
             return TextView(this).apply {
                 text = value
                 textSize = size
@@ -63,7 +59,6 @@ class MainActivity : Activity() {
 
         root.addView(addText("ABEB AW AI", 30f, gold))
         root.addView(addText("PHONE CONTROL", 19f, white))
-
         root.addView(
             addText(
                 "Your assistant. Your choices. Your control.",
@@ -71,10 +66,7 @@ class MainActivity : Activity() {
                 white
             )
         )
-
-        root.addView(
-            addText("CHAT WITH ABEB AW AI", 21f, gold)
-        )
+        root.addView(addText("CHAT WITH ABEB AW AI", 21f, gold))
 
         taskInput = EditText(this).apply {
             hint = "Write your message or describe a task..."
@@ -97,22 +89,44 @@ class MainActivity : Activity() {
 
         askButton = Button(this).apply {
             text = "ASK ABEB AW AI"
-            setOnClickListener {
-                sendMessage()
-            }
+            setOnClickListener { sendMessage() }
         }
         root.addView(askButton)
 
         chatOutput = addText(
-            "Your AI conversation will appear here.",
+            "Your conversation will appear here.",
             16f,
             white
-        )
+        ).apply {
+            gravity = Gravity.START
+        }
         root.addView(chatOutput)
 
-        root.addView(
-            addText("TASK APPROVAL", 21f, gold)
-        )
+        val clearChatButton = Button(this).apply {
+            text = "CLEAR CHAT HISTORY"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Clear conversation?")
+                    .setMessage(
+                        "This will clear the messages in this chat session."
+                    )
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("CLEAR") { _, _ ->
+                        chatHistory.clear()
+                        chatOutput.text =
+                            "Chat history cleared. Start a new conversation."
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Chat history cleared.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    .show()
+            }
+        }
+        root.addView(clearChatButton)
+
+        root.addView(addText("TASK APPROVAL", 21f, gold))
 
         val reviewButton = Button(this).apply {
             text = "REVIEW TASK"
@@ -127,13 +141,10 @@ class MainActivity : Activity() {
                     ).show()
                 } else {
                     reviewedTask = task
-
                     preview.text =
-                        "TASK REVIEW\n\n" +
-                        "Your request:\n$task\n\n" +
+                        "TASK REVIEW\n\nYour request:\n$task\n\n" +
                         "This is a demonstration only. " +
                         "No phone action will be performed."
-
                     approveButton.isEnabled = true
                 }
             }
@@ -150,18 +161,14 @@ class MainActivity : Activity() {
         approveButton = Button(this).apply {
             text = "APPROVE DEMO"
             isEnabled = false
-
             setOnClickListener {
-                if (reviewedTask.isNotEmpty()) {
-                    confirmApproval()
-                }
+                if (reviewedTask.isNotEmpty()) confirmApproval()
             }
         }
         root.addView(approveButton)
 
         val cancelButton = Button(this).apply {
             text = "CANCEL"
-
             setOnClickListener {
                 reviewedTask = ""
                 taskInput.setText("")
@@ -184,6 +191,16 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    private fun renderChatHistory() {
+        chatOutput.text = if (chatHistory.isEmpty()) {
+            "Your conversation will appear here."
+        } else {
+            chatHistory.joinToString("\n\n") { (speaker, message) ->
+                "$speaker:\n$message"
+            }
+        }
+    }
+
     private fun sendMessage() {
         val message = taskInput.text.toString().trim()
 
@@ -196,10 +213,19 @@ class MainActivity : Activity() {
             return
         }
 
+        chatHistory.add("YOU" to message)
+        renderChatHistory()
+
+        val conversation = chatHistory
+            .takeLast(12)
+            .joinToString("\n\n") { (speaker, text) ->
+                "$speaker:\n$text"
+            } +
+            "\n\nContinue this conversation. Answer the latest YOU message " +
+            "using the earlier messages as context."
+
         askButton.isEnabled = false
         askButton.text = "CONNECTING..."
-
-        chatOutput.text = "ABEB AW AI is thinking..."
 
         executor.execute {
             try {
@@ -216,7 +242,7 @@ class MainActivity : Activity() {
                 )
 
                 val requestBody = JSONObject().apply {
-                    put("message", message)
+                    put("message", conversation)
                 }
 
                 connection.outputStream.bufferedWriter(
@@ -259,17 +285,31 @@ class MainActivity : Activity() {
                 }
 
                 runOnUiThread {
-                    chatOutput.text =
-                        "ABEB AW AI:\n\n$reply"
+                    chatHistory.add("ABEB AW AI" to reply)
+
+                    while (chatHistory.size > 24) {
+                        chatHistory.removeAt(0)
+                    }
+
+                    renderChatHistory()
+                    taskInput.setText("")
                     askButton.isEnabled = true
                     askButton.text = "ASK ABEB AW AI"
                 }
 
             } catch (error: Exception) {
                 runOnUiThread {
-                    chatOutput.text =
-                        "Connection error:\n\n" +
+                    if (chatHistory.isNotEmpty() &&
+                        chatHistory.last() == ("YOU" to message)
+                    ) {
+                        chatHistory.removeAt(chatHistory.lastIndex)
+                    }
+
+                    renderChatHistory()
+                    chatOutput.append(
+                        "\n\nConnection error:\n" +
                         (error.message ?: "Please try again.")
+                    )
 
                     askButton.isEnabled = true
                     askButton.text = "ASK ABEB AW AI"
