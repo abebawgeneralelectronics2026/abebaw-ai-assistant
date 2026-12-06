@@ -432,7 +432,7 @@ private fun showSavedMemories() {
     val memoryContent = TextView(this).apply {
         text = memoryText
         textSize = 16f
-        setTextColor(Color.WHITE)
+        setTextColor(Color.BLACK)
         setPadding(dp(8), dp(8), dp(8), dp(8))
     }
 
