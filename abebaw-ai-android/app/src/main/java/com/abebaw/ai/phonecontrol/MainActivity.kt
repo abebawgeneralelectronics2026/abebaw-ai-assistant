@@ -412,7 +412,76 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showSavedMemories() {
+    
+private fun showSavedMemories() {
+    val memoryText = if (longTermMemories.isEmpty()) {
+        "You have no saved memories yet.\n\n" +
+        "To save one, send a message such as:\n\n" +
+        "Remember: My project is ABEB AW AI."
+    } else {
+        longTermMemories.mapIndexed { index, memory ->
+            "${index + 1}. $memory"
+        }.joinToString("\n\n")
+    }
+
+    val scrollView = ScrollView(this).apply {
+        isFillViewport = true
+        setPadding(dp(20), dp(12), dp(20), dp(12))
+    }
+
+    val memoryContent = TextView(this).apply {
+        text = memoryText
+        textSize = 16f
+        setTextColor(Color.WHITE)
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+    }
+
+    scrollView.addView(
+        memoryContent,
+        ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    )
+
+    val dialog = AlertDialog.Builder(this@MainActivity)
+        .setTitle("SAVED MEMORIES (${longTermMemories.size})")
+        .setView(scrollView)
+        .setNegativeButton("CLOSE", null)
+        .apply {
+            if (longTermMemories.isNotEmpty()) {
+                setPositiveButton("CLEAR ALL") { _, _ ->
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Clear all memories?")
+                        .setMessage(
+                            "This permanently clears all saved memories " +
+                            "on this phone. Your chat history will remain."
+                        )
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("CLEAR ALL") { _, _ ->
+                            longTermMemories.clear()
+                            saveLongTermMemories()
+
+                            Toast.makeText(
+                                this@MainActivity,
+                                "All saved memories cleared.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        .show()
+                }
+            }
+        }
+        .create()
+
+    dialog.show()
+
+    dialog.window?.setLayout(
+        (resources.displayMetrics.widthPixels * 0.90).toInt(),
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    )
+}
+
         val message = if (longTermMemories.isEmpty()) {
             "You have no saved memories yet.\n\n" +
             "Send a message such as:\n" +
