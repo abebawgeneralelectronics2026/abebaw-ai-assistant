@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -38,7 +40,6 @@ class MainActivity : Activity() {
     private val chatHistory =
         mutableListOf<Pair<String, String>>()
 
-    // Separate long-term memory storage
     private val longTermMemories =
         mutableListOf<String>()
 
@@ -412,77 +413,170 @@ class MainActivity : Activity() {
         }
     }
 
-    
-private fun showSavedMemories() {
-    val memoryText = if (longTermMemories.isEmpty()) {
-        "You have no saved memories yet.\n\n" +
-        "To save one, send a message such as:\n\n" +
-        "Remember: My project is ABEB AW AI."
-    } else {
-        longTermMemories.mapIndexed { index, memory ->
-            "${index + 1}. $memory"
-        }.joinToString("\n\n")
-    }
+    // SEARCH AND VIEW SAVED MEMORIES
 
-    val scrollView = ScrollView(this).apply {
-        isFillViewport = true
-        setPadding(dp(20), dp(12), dp(20), dp(12))
-    }
+    private fun showSavedMemories() {
 
-    val memoryContent = TextView(this).apply {
-        text = memoryText
-        textSize = 16f
-        setTextColor(Color.BLACK)
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-    }
+        val searchInput = EditText(this).apply {
+            hint = "Search saved memories..."
+            setSingleLine(true)
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.DKGRAY)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedBackground(
+                Color.rgb(238, 238, 238),
+                12
+            )
+        }
 
-    scrollView.addView(
-        memoryContent,
-        ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-    )
+        val memoryContent = TextView(this).apply {
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
 
-    val dialog = AlertDialog.Builder(this@MainActivity)
-        .setTitle("SAVED MEMORIES (${longTermMemories.size})")
-        .setView(scrollView)
-        .setNegativeButton("CLOSE", null)
-        .apply {
-            if (longTermMemories.isNotEmpty()) {
-                setPositiveButton("CLEAR ALL") { _, _ ->
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Clear all memories?")
-                        .setMessage(
-                            "This permanently clears all saved memories " +
-                            "on this phone. Your chat history will remain."
-                        )
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("CLEAR ALL") { _, _ ->
-                            longTermMemories.clear()
-                            saveLongTermMemories()
+        fun updateMemoryResults(query: String) {
 
-                            Toast.makeText(
-                                this@MainActivity,
-                                "All saved memories cleared.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        .show()
-                }
+            val searchTerm = query.trim()
+
+            val matches = longTermMemories.filter { memory ->
+                memory.contains(
+                    searchTerm,
+                    ignoreCase = true
+                )
+            }
+
+            memoryContent.text = when {
+
+                longTermMemories.isEmpty() ->
+                    "You have no saved memories yet.\n\n" +
+                    "To save one, send a message such as:\n\n" +
+                    "Remember: My project is ABEB AW AI."
+
+                matches.isEmpty() ->
+                    "No saved memories match \"$searchTerm\"."
+
+                else ->
+                    matches.mapIndexed { index, memory ->
+                        "${index + 1}. $memory"
+                    }.joinToString("\n\n")
             }
         }
-        .create()
 
-    dialog.show()
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(
+                dp(16),
+                dp(8),
+                dp(16),
+                dp(8)
+            )
+        }
 
-    dialog.window?.setLayout(
-        (resources.displayMetrics.widthPixels * 0.90).toInt(),
-        ViewGroup.LayoutParams.WRAP_CONTENT
-    )
-}
+        scrollView.addView(
+            memoryContent,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
 
-     
+        val contentLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+
+            addView(
+                searchInput,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+            )
+
+            addView(
+                scrollView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(300)
+                )
+            )
+        }
+
+        updateMemoryResults("")
+
+        searchInput.addTextChangedListener(
+            object : TextWatcher {
+
+                override fun beforeTextChanged(
+                    text: CharSequence?,
+                    start: Int,
+                    count: Int,
+                    after: Int
+                ) = Unit
+
+                override fun onTextChanged(
+                    text: CharSequence?,
+                    start: Int,
+                    before: Int,
+                    count: Int
+                ) {
+                    updateMemoryResults(
+                        text?.toString().orEmpty()
+                    )
+                }
+
+                override fun afterTextChanged(
+                    editable: Editable?
+                ) = Unit
+            }
+        )
+
+        val dialog = AlertDialog.Builder(this@MainActivity)
+            .setTitle(
+                "SAVED MEMORIES (${longTermMemories.size})"
+            )
+            .setView(contentLayout)
+            .setNegativeButton("CLOSE", null)
+            .apply {
+
+                if (longTermMemories.isNotEmpty()) {
+
+                    setPositiveButton("CLEAR ALL") { _, _ ->
+
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Clear all memories?")
+                            .setMessage(
+                                "This permanently clears all saved memories " +
+                                "on this phone. Your chat history will remain."
+                            )
+                            .setNegativeButton("CANCEL", null)
+                            .setPositiveButton("CLEAR ALL") { _, _ ->
+
+                                longTermMemories.clear()
+                                saveLongTermMemories()
+
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "All saved memories cleared.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            .show()
+                    }
+                }
+            }
+            .create()
+
+        dialog.show()
+
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    }
 
     private fun addLocalExchange(
         userMessage: String,
@@ -722,7 +816,6 @@ private fun showSavedMemories() {
             return
         }
 
-        // Handle memory commands locally
         if (handleMemoryCommand(message)) {
             return
         }
