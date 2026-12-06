@@ -172,7 +172,7 @@ class MainActivity : Activity() {
         taskInput = EditText(this).apply {
             hint = "Write your message..."
             setHintTextColor(Color.LTGRAY)
-            setTextColor(white)
+            setTextColor(Color.BLACK)
             textSize = 16f
             minLines = 2
             maxLines = 5
