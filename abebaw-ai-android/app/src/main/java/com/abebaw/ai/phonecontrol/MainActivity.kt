@@ -482,48 +482,7 @@ private fun showSavedMemories() {
     )
 }
 
-        val message = if (longTermMemories.isEmpty()) {
-            "You have no saved memories yet.\n\n" +
-            "Send a message such as:\n" +
-            "Remember: My project is ABEB AW AI."
-        } else {
-            longTermMemories.mapIndexed { index, memory ->
-                "${index + 1}. $memory"
-            }.joinToString("\n\n")
-        }
-
-        val builder = AlertDialog.Builder(this)
-            .setTitle(
-                "SAVED MEMORIES (${longTermMemories.size})"
-            )
-            .setMessage(message)
-            .setNegativeButton("CLOSE", null)
-
-        if (longTermMemories.isNotEmpty()) {
-            builder.setPositiveButton("CLEAR ALL") { _, _ ->
-                AlertDialog.Builder(this)
-                    .setTitle("Clear all memories?")
-                    .setMessage(
-                        "This permanently clears all saved memories " +
-                        "on this phone. Chat history will remain."
-                    )
-                    .setNegativeButton("CANCEL", null)
-                    .setPositiveButton("CLEAR ALL") { _, _ ->
-                        longTermMemories.clear()
-                        saveLongTermMemories()
-
-                        Toast.makeText(
-                            this,
-                            "All saved memories cleared.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                    .show()
-            }
-        }
-
-        builder.show()
-    }
+     
 
     private fun addLocalExchange(
         userMessage: String,
