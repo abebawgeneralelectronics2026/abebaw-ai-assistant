@@ -36,7 +36,8 @@ class MainActivity : Activity() {
     private lateinit var thinkingText: TextView
 private lateinit var reviewButton: Button
     private var reviewedTask = ""
-
+private val taskApprovalHistory =
+    mutableListOf<String>()
     private val chatHistory =
         mutableListOf<Pair<String, String>>()
 
@@ -291,7 +292,15 @@ reviewButton = Button(this).apply {
 }
 
 root.addView(reviewButton)
+val historyButton = Button(this).apply {
+    text = "VIEW TASK HISTORY"
 
+    setOnClickListener {
+        showTaskApprovalHistory()
+    }
+}
+
+root.addView(historyButton)
         approveButton = Button(this).apply {
             text = "APPROVE DEMO"
             isEnabled = false
@@ -309,6 +318,9 @@ root.addView(reviewButton)
             text = "CANCEL"
 
             setOnClickListener {
+                if (reviewedTask.isNotEmpty()) {
+    recordTaskHistory("CANCELLED", reviewedTask)
+}
                 reviewedTask = ""
                 taskInput.setText("")
 
@@ -343,8 +355,9 @@ root.addView(reviewButton)
         setContentView(pageScroll)
 
         loadChatHistory()
-        loadLongTermMemories()
-        renderChatHistory()
+loadLongTermMemories()
+loadTaskApprovalHistory()
+renderChatHistory()
     }
 
     // CHAT HISTORY STORAGE
@@ -424,7 +437,92 @@ root.addView(reviewButton)
             longTermMemories.clear()
         }
     }
+// TASK APPROVAL HISTORY STORAGE
 
+private fun saveTaskApprovalHistory() {
+    val jsonArray = JSONArray()
+
+    taskApprovalHistory.forEach { entry ->
+        jsonArray.put(entry)
+    }
+
+    preferences.edit()
+        .putString(
+            "task_approval_history",
+            jsonArray.toString()
+        )
+        .apply()
+}
+
+private fun loadTaskApprovalHistory() {
+    taskApprovalHistory.clear()
+
+    val saved = preferences.getString(
+        "task_approval_history",
+        null
+    ) ?: return
+
+    try {
+        val jsonArray = JSONArray(saved)
+
+        for (i in 0 until jsonArray.length()) {
+            taskApprovalHistory.add(
+                jsonArray.getString(i)
+            )
+        }
+    } catch (error: Exception) {
+        taskApprovalHistory.clear()
+    }
+}
+
+private fun recordTaskHistory(
+    status: String,
+    task: String
+) {
+    val entry = "$status\n$task"
+
+    taskApprovalHistory.add(0, entry)
+
+    while (taskApprovalHistory.size > 50) {
+        taskApprovalHistory.removeAt(
+            taskApprovalHistory.lastIndex
+        )
+    }
+private fun showTaskApprovalHistory() {
+
+    val historyText = if (taskApprovalHistory.isEmpty()) {
+        "No task history yet.\n\nReviewed and approved tasks will appear here."
+    } else {
+        taskApprovalHistory.mapIndexed { index, entry ->
+            "${index + 1}. $entry"
+        }.joinToString("\n\n--------------------\n\n")
+    }
+
+    val historyView = TextView(this).apply {
+        text = historyText
+        textSize = 15f
+        setTextColor(Color.BLACK)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
+
+    val scrollView = ScrollView(this).apply {
+        addView(
+            historyView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("TASK APPROVAL HISTORY")
+        .setView(scrollView)
+        .setPositiveButton("CLOSE", null)
+        .show()
+}
+    saveTaskApprovalHistory()
+}
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
     private fun showSavedMemories() {
@@ -1152,7 +1250,7 @@ private fun reviewTaskWithAI(task: String) {
             runOnUiThread {
 
                 reviewedTask = task
-
+recordTaskHistory("REVIEWED", task)
                 preview.text =
                     "AI TASK REVIEW\n\n" +
                     "YOUR REQUEST:\n$task\n\n" +
@@ -1253,6 +1351,7 @@ private fun reviewTaskWithAI(task: String) {
     }
 
     private fun recordDemoApproval() {
+        recordTaskHistory("APPROVED (DEMO)", reviewedTask)
         preview.text =
             "Demo approval recorded.\n\nNo phone action was performed."
 
