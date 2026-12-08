@@ -34,7 +34,7 @@ class MainActivity : Activity() {
     private lateinit var approveButton: Button
     private lateinit var askButton: Button
     private lateinit var thinkingText: TextView
-
+private lateinit var reviewButton: Button
     private var reviewedTask = ""
 
     private val chatHistory =
@@ -246,39 +246,25 @@ class MainActivity : Activity() {
             addText("TASK APPROVAL", 21f, gold)
         )
 
-        val reviewButton = Button(this).apply {
-            text = "REVIEW TASK"
+reviewButton = Button(this).apply {
+    text = "REVIEW TASK"
 
-            setOnClickListener {
-                val task = taskInput.text.toString().trim()
+    setOnClickListener {
+        val task = taskInput.text.toString().trim()
 
-                if (task.isEmpty()) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Please describe a task first.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    reviewedTask = task
-
-                    preview.text =
-                        "TASK REVIEW\n\nYour request:\n$task\n\n" +
-                        "Demonstration only. No phone action will be performed."
-
-                    approveButton.isEnabled = true
-                }
-            }
+        if (task.isEmpty()) {
+            Toast.makeText(
+                this@MainActivity,
+                "Please describe a task first.",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            reviewTaskWithAI(task)
         }
+    }
+}
 
-        root.addView(reviewButton)
-
-        preview = addText(
-            "Your task plan will appear here after review.",
-            15f,
-            white
-        )
-
-        root.addView(preview)
+root.addView(reviewButton)
 
         approveButton = Button(this).apply {
             text = "APPROVE DEMO"
@@ -1048,7 +1034,140 @@ class MainActivity : Activity() {
             }
         }
     }
+// AI-POWERED TASK REVIEW
 
+private fun reviewTaskWithAI(task: String) {
+
+    reviewedTask = ""
+    approveButton.isEnabled = false
+    reviewButton.isEnabled = false
+    reviewButton.text = "REVIEWING..."
+    thinkingText.text = "ABEB AW AI is reviewing your task..."
+    thinkingText.visibility = View.VISIBLE
+
+    preview.text =
+        "Please wait...\n\nABEB AW AI is preparing your task plan."
+
+    val prompt =
+        "You are ABEB AW AI Phone Control.\n\n" +
+        "Analyze this phone task requested by the user:\n\n" +
+        task +
+        "\n\nPrepare a clear, practical step-by-step plan. " +
+        "Explain what the user would need to do. " +
+        "Identify any risks and sensitive changes. " +
+        "Tell the user which permissions or confirmations " +
+        "might be needed. Never claim that you have performed " +
+        "any phone action. Never claim that you can directly " +
+        "control the phone. Do not perform the task. " +
+        "This is a review only. The user must remain in control."
+
+    executor.execute {
+        try {
+            val connection =
+                URL(workerUrl).openConnection() as HttpURLConnection
+
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 120000
+            connection.doOutput = true
+
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json; charset=UTF-8"
+            )
+
+            val requestBody = JSONObject().apply {
+                put("message", prompt)
+            }
+
+            connection.outputStream
+                .bufferedWriter(Charsets.UTF_8)
+                .use {
+                    it.write(requestBody.toString())
+                }
+
+            val status = connection.responseCode
+
+            val responseStream =
+                if (status in 200..299) {
+                    connection.inputStream
+                } else {
+                    connection.errorStream
+                } ?: throw Exception(
+                    "AI server returned HTTP $status."
+                )
+
+            val responseText =
+                responseStream.bufferedReader().use {
+                    it.readText()
+                }
+
+            connection.disconnect()
+
+            val responseJson = JSONObject(responseText)
+
+            if (status !in 200..299) {
+                throw Exception(
+                    responseJson.optString(
+                        "error",
+                        "AI server error: HTTP $status"
+                    )
+                )
+            }
+
+            val plan = responseJson.optString("reply", "")
+
+            if (plan.isBlank()) {
+                throw Exception(
+                    "The AI returned an empty task plan."
+                )
+            }
+
+            runOnUiThread {
+
+                reviewedTask = task
+
+                preview.text =
+                    "AI TASK REVIEW\n\n" +
+                    "YOUR REQUEST:\n$task\n\n" +
+                    "PROPOSED PLAN:\n\n$plan\n\n" +
+                    "IMPORTANT:\n" +
+                    "This is a proposed plan only. " +
+                    "No phone action has been performed."
+
+                approveButton.isEnabled = true
+
+                thinkingText.visibility = View.GONE
+                reviewButton.isEnabled = true
+                reviewButton.text = "REVIEW TASK"
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Task review completed. Check the plan.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+        } catch (error: Exception) {
+
+            runOnUiThread {
+
+                reviewedTask = ""
+                approveButton.isEnabled = false
+
+                preview.text =
+                    "Task review could not be completed.\n\n" +
+                    "Please check your internet connection " +
+                    "and try again.\n\n" +
+                    (error.message ?: "Unknown connection error.")
+
+                thinkingText.visibility = View.GONE
+                reviewButton.isEnabled = true
+                reviewButton.text = "REVIEW TASK"
+            }
+        }
+    }
+}
     // TASK APPROVAL DEMONSTRATION
 
     private fun isSensitiveTask(task: String): Boolean {
