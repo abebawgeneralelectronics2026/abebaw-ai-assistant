@@ -245,7 +245,33 @@ private lateinit var reviewButton: Button
         root.addView(
             addText("TASK APPROVAL", 21f, gold)
         )
+preview = addText(
+    "Your reviewed task plan will appear here.",
+    14f,
+    white
+).apply {
+    gravity = Gravity.START
+    background = roundedBackground(
+        Color.rgb(27, 35, 51),
+        14
+    )
+    setPadding(
+        dp(14),
+        dp(14),
+        dp(14),
+        dp(14)
+    )
+}
 
+root.addView(
+    preview,
+    LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    ).apply {
+        bottomMargin = dp(12)
+    }
+)
 reviewButton = Button(this).apply {
     text = "REVIEW TASK"
 
