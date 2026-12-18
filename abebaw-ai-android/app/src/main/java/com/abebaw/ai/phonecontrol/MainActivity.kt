@@ -1193,6 +1193,7 @@ private fun reviewTaskWithAI(task: String) {
         "Flag deletion, reset, security, account, payment, transfer, and settings changes " +
         "for extra confirmation. Never execute or claim to execute anything. " +
         "State that this is a proposal only and the user remains in control."
+        try {
             val connection =
                 URL(workerUrl).openConnection() as HttpURLConnection
 
@@ -1256,7 +1257,7 @@ private fun reviewTaskWithAI(task: String) {
             runOnUiThread {
 
                 reviewedTask = task
-recordTaskHistory("REVIEWED", task)
+                recordTaskHistory("REVIEWED", task)
                 preview.text =
                     "AI TASK REVIEW\n\n" +
                     "YOUR REQUEST:\n$task\n\n" +
@@ -1292,14 +1293,13 @@ recordTaskHistory("REVIEWED", task)
                     (error.message ?: "Unknown connection error.")
 
                 thinkingText.visibility = View.GONE
-                reviewButton.isEnabled = true
+                                reviewButton.isEnabled = true
                 reviewButton.text = "REVIEW TASK"
             }
         }
     }
-}
-    // TASK APPROVAL DEMONSTRATION
 
+    // TASK APPROVAL DEMONSTRATION
     private fun isSensitiveTask(task: String): Boolean {
         val words = listOf(
             "delete",
