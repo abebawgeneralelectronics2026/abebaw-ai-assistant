@@ -437,92 +437,96 @@ renderChatHistory()
             longTermMemories.clear()
         }
     }
-// TASK APPROVAL HISTORY STORAGE
 
-private fun saveTaskApprovalHistory() {
-    val jsonArray = JSONArray()
+    // TASK APPROVAL HISTORY STORAGE
 
-    taskApprovalHistory.forEach { entry ->
-        jsonArray.put(entry)
+    private fun saveTaskApprovalHistory() {
+        val jsonArray = JSONArray()
+
+        taskApprovalHistory.forEach { entry ->
+            jsonArray.put(entry)
+        }
+
+        preferences.edit()
+            .putString(
+                "task_approval_history",
+                jsonArray.toString()
+            )
+            .apply()
     }
 
-    preferences.edit()
-        .putString(
+    private fun loadTaskApprovalHistory() {
+        taskApprovalHistory.clear()
+
+        val saved = preferences.getString(
             "task_approval_history",
-            jsonArray.toString()
-        )
-        .apply()
-}
+            null
+        ) ?: return
 
-private fun loadTaskApprovalHistory() {
-    taskApprovalHistory.clear()
+        try {
+            val jsonArray = JSONArray(saved)
 
-    val saved = preferences.getString(
-        "task_approval_history",
-        null
-    ) ?: return
+            for (i in 0 until jsonArray.length()) {
+                taskApprovalHistory.add(
+                    jsonArray.getString(i)
+                )
+            }
+        } catch (error: Exception) {
+            taskApprovalHistory.clear()
+        }
+    }
 
-    try {
-        val jsonArray = JSONArray(saved)
+    private fun recordTaskHistory(
+        status: String,
+        task: String
+    ) {
+        val entry = "$status\n$task"
 
-        for (i in 0 until jsonArray.length()) {
-            taskApprovalHistory.add(
-                jsonArray.getString(i)
+        taskApprovalHistory.add(0, entry)
+
+        while (taskApprovalHistory.size > 50) {
+            taskApprovalHistory.removeAt(
+                taskApprovalHistory.lastIndex
             )
         }
-    } catch (error: Exception) {
-        taskApprovalHistory.clear()
-    }
-}
 
-private fun recordTaskHistory(
-    status: String,
-    task: String
-) {
-    val entry = "$status\n$task"
-
-    taskApprovalHistory.add(0, entry)
-
-    while (taskApprovalHistory.size > 50) {
-        taskApprovalHistory.removeAt(
-            taskApprovalHistory.lastIndex
-        )
-    }
-private fun showTaskApprovalHistory() {
-
-    val historyText = if (taskApprovalHistory.isEmpty()) {
-        "No task history yet.\n\nReviewed and approved tasks will appear here."
-    } else {
-        taskApprovalHistory.mapIndexed { index, entry ->
-            "${index + 1}. $entry"
-        }.joinToString("\n\n--------------------\n\n")
+        saveTaskApprovalHistory()
     }
 
-    val historyView = TextView(this).apply {
-        text = historyText
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-    }
+    private fun showTaskApprovalHistory() {
 
-    val scrollView = ScrollView(this).apply {
-        addView(
-            historyView,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+        val historyText = if (taskApprovalHistory.isEmpty()) {
+            "No task history yet.\n\n" +
+                "Reviewed and approved tasks will appear here."
+        } else {
+            taskApprovalHistory.mapIndexed { index, entry ->
+                "${index + 1}. $entry"
+            }.joinToString("\n\n--------------------\n\n")
+        }
+
+        val historyView = TextView(this).apply {
+            text = historyText
+            textSize = 15f
+            setTextColor(Color.BLACK)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val scrollView = ScrollView(this).apply {
+            addView(
+                historyView,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
             )
-        )
-    }
+        }
 
-    AlertDialog.Builder(this)
-        .setTitle("TASK APPROVAL HISTORY")
-        .setView(scrollView)
-        .setPositiveButton("CLOSE", null)
-        .show()
-}
-    saveTaskApprovalHistory()
-}
+        AlertDialog.Builder(this)
+            .setTitle("TASK APPROVAL HISTORY")
+            .setView(scrollView)
+            .setPositiveButton("CLOSE", null)
+            .show()
+    }
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
     private fun showSavedMemories() {
