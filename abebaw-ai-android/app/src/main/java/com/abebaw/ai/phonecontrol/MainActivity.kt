@@ -1193,6 +1193,9 @@ private fun reviewTaskWithAI(task: String) {
         "Flag deletion, reset, security, account, payment, transfer, and settings changes " +
         "for extra confirmation. Never execute or claim to execute anything. " +
         "State that this is a proposal only and the user remains in control."
+
+    executor.execute {
+
         try {
             val connection =
                 URL(workerUrl).openConnection() as HttpURLConnection
@@ -1258,6 +1261,7 @@ private fun reviewTaskWithAI(task: String) {
 
                 reviewedTask = task
                 recordTaskHistory("REVIEWED", task)
+
                 preview.text =
                     "AI TASK REVIEW\n\n" +
                     "YOUR REQUEST:\n$task\n\n" +
@@ -1267,7 +1271,6 @@ private fun reviewTaskWithAI(task: String) {
                     "No phone action has been performed."
 
                 approveButton.isEnabled = true
-
                 thinkingText.visibility = View.GONE
                 reviewButton.isEnabled = true
                 reviewButton.text = "REVIEW TASK"
@@ -1290,14 +1293,16 @@ private fun reviewTaskWithAI(task: String) {
                     "Task review could not be completed.\n\n" +
                     "Please check your internet connection " +
                     "and try again.\n\n" +
-                    (error.message ?: "Unknown connection error.")
+                    (error.message ?: error.javaClass.simpleName)
 
                 thinkingText.visibility = View.GONE
-                                reviewButton.isEnabled = true
+                reviewButton.isEnabled = true
                 reviewButton.text = "REVIEW TASK"
             }
         }
     }
+}
+
 
     // TASK APPROVAL DEMONSTRATION
     private fun isSensitiveTask(task: String): Boolean {
