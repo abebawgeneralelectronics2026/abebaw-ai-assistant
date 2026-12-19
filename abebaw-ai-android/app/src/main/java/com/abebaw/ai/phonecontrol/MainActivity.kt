@@ -764,254 +764,321 @@ private fun showTaskApprovalHistory() {
 
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
-    private fun showSavedMemories() {
 
-        val searchInput = EditText(this).apply {
-            hint = "Search saved memories..."
-            setSingleLine(true)
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            setHintTextColor(Color.DKGRAY)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedBackground(
-                Color.rgb(238, 238, 238),
-                12
-            )
-        }
+private fun showSavedMemories() {
 
-        val memoryList = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        val scrollView = ScrollView(this).apply {
-            isFillViewport = true
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-        }
-
-        scrollView.addView(
-            memoryList,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+    val searchInput = EditText(this).apply {
+        hint = "Search saved memories..."
+        setSingleLine(true)
+        textSize = 16f
+        setTextColor(Color.BLACK)
+        setHintTextColor(Color.DKGRAY)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = roundedBackground(
+            Color.rgb(238, 238, 238),
+            12
         )
+    }
 
-        lateinit var memoriesDialog: AlertDialog
+    val exportButton = Button(this).apply {
+        text = "EXPORT & SHARE"
+        textSize = 13f
+    }
 
-        fun updateMemoryResults(query: String) {
+    val memoryList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
 
-            memoryList.removeAllViews()
+    val scrollView = ScrollView(this).apply {
+        isFillViewport = true
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+    }
 
-            val searchTerm = query.trim()
+    scrollView.addView(
+        memoryList,
+        ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    )
 
-            val matches = longTermMemories.mapIndexedNotNull {
-                    index, memory ->
-                if (memory.contains(searchTerm, ignoreCase = true)) {
-                    index to memory
-                } else {
-                    null
-                }
-            }
+    lateinit var memoriesDialog: AlertDialog
 
-            if (longTermMemories.isEmpty()) {
-                val emptyText = TextView(this).apply {
-                    text = "You have no saved memories yet.\n\n" +
-                        "To save one, send:\n\n" +
-                        "Remember: My project is ABEB AW AI."
-                    textSize = 16f
-                    setTextColor(Color.BLACK)
-                    setPadding(dp(8), dp(16), dp(8), dp(16))
-                }
+    fun updateMemoryResults(query: String) {
 
-                memoryList.addView(emptyText)
-                return
-            }
+        memoryList.removeAllViews()
 
-            if (matches.isEmpty()) {
-                val emptyText = TextView(this).apply {
-                    text = "No saved memories match \"$searchTerm\"."
-                    textSize = 16f
-                    setTextColor(Color.BLACK)
-                    setPadding(dp(8), dp(16), dp(8), dp(16))
-                }
+        val searchTerm = query.trim()
 
-                memoryList.addView(emptyText)
-                return
-            }
-
-            matches.forEach { (memoryIndex, memory) ->
-
-                val memoryRow = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(6), dp(6), dp(6), dp(6))
-                }
-
-                val memoryText = TextView(this).apply {
-                    text = "${memoryIndex + 1}. $memory"
-                    textSize = 15f
-                    setTextColor(Color.BLACK)
-                    setPadding(dp(6), dp(8), dp(6), dp(8))
-                }
-
-                val deleteButton = Button(this).apply {
-                    text = "DELETE"
-                    textSize = 11f
-
-                    setOnClickListener {
-
-                        AlertDialog.Builder(this@MainActivity)
-                            .setTitle("Delete this memory?")
-                            .setMessage(
-                                "Are you sure you want to delete this " +
-                                "saved memory?\n\n$memory"
-                            )
-                            .setNegativeButton("CANCEL", null)
-                            .setPositiveButton("DELETE") { _, _ ->
-
-                                if (
-                                    longTermMemories.getOrNull(memoryIndex) ==
-                                    memory
-                                ) {
-                                    longTermMemories.removeAt(memoryIndex)
-                                    saveLongTermMemories()
-
-                                    memoriesDialog.setTitle(
-                                        "SAVED MEMORIES " +
-                                        "(${longTermMemories.size})"
-                                    )
-
-                                    updateMemoryResults(
-                                        searchInput.text.toString()
-                                    )
-
-                                    Toast.makeText(
-                                        this@MainActivity,
-                                        "Memory deleted.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                            .show()
-                    }
-                }
-
-                memoryRow.addView(
-                    memoryText,
-                    LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        1f
-                    )
-                )
-
-                memoryRow.addView(deleteButton)
-
-                memoryList.addView(
-                    memoryRow,
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        bottomMargin = dp(6)
-                    }
-                )
+        val matches = longTermMemories.mapIndexedNotNull {
+                index, memory ->
+            if (memory.contains(searchTerm, ignoreCase = true)) {
+                index to memory
+            } else {
+                null
             }
         }
 
-        val contentLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+        if (longTermMemories.isEmpty()) {
+            val emptyText = TextView(this).apply {
+                text = "You have no saved memories yet.\n\n" +
+                    "To save one, send:\n\n" +
+                    "Remember: My project is ABEB AW AI."
+                textSize = 16f
+                setTextColor(Color.BLACK)
+                setPadding(dp(8), dp(16), dp(8), dp(16))
+            }
 
-            addView(
-                searchInput,
+            memoryList.addView(emptyText)
+            return
+        }
+
+        if (matches.isEmpty()) {
+            val emptyText = TextView(this).apply {
+                text = "No saved memories match \"$searchTerm\"."
+                textSize = 16f
+                setTextColor(Color.BLACK)
+                setPadding(dp(8), dp(16), dp(8), dp(16))
+            }
+
+            memoryList.addView(emptyText)
+            return
+        }
+
+        matches.forEach { (memoryIndex, memory) ->
+
+            val memoryRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+            }
+
+            val memoryText = TextView(this).apply {
+                text = "${memoryIndex + 1}. $memory"
+                textSize = 15f
+                setTextColor(Color.BLACK)
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+            }
+
+            val deleteButton = Button(this).apply {
+                text = "DELETE"
+                textSize = 11f
+
+                setOnClickListener {
+
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Delete this memory?")
+                        .setMessage(
+                            "Are you sure you want to delete this " +
+                            "saved memory?\n\n$memory"
+                        )
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("DELETE") { _, _ ->
+
+                            if (
+                                longTermMemories.getOrNull(memoryIndex) ==
+                                memory
+                            ) {
+                                longTermMemories.removeAt(memoryIndex)
+                                saveLongTermMemories()
+
+                                memoriesDialog.setTitle(
+                                    "SAVED MEMORIES " +
+                                    "(${longTermMemories.size})"
+                                )
+
+                                updateMemoryResults(
+                                    searchInput.text.toString()
+                                )
+
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Memory deleted.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                        .show()
+                }
+            }
+
+            memoryRow.addView(
+                memoryText,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            )
+
+            memoryRow.addView(deleteButton)
+
+            memoryList.addView(
+                memoryRow,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = dp(8)
+                    bottomMargin = dp(6)
                 }
             )
+        }
+    }
 
-            addView(
-                scrollView,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(300)
+    exportButton.setOnClickListener {
+
+        if (longTermMemories.isEmpty()) {
+
+            Toast.makeText(
+                this@MainActivity,
+                "There are no saved memories to export.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+        } else {
+
+            val exportText = buildString {
+
+                append("ABEB AW AI\n")
+                append("SAVED MEMORIES BACKUP\n")
+                append("Total memories: ${longTermMemories.size}\n\n")
+
+                longTermMemories.forEachIndexed { index, memory ->
+
+                    append("${index + 1}. ")
+                    append(memory)
+                    append("\n\n")
+                }
+            }
+
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(
+                    Intent.EXTRA_SUBJECT,
+                    "ABEB AW AI Saved Memories"
+                )
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    exportText
+                )
+            }
+
+            startActivity(
+                Intent.createChooser(
+                    shareIntent,
+                    "Share ABEB AW AI Saved Memories"
                 )
             )
         }
+    }
 
-        updateMemoryResults("")
+    val contentLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(4), dp(4), dp(4), dp(4))
 
-        searchInput.addTextChangedListener(
-            object : TextWatcher {
-
-                override fun beforeTextChanged(
-                    text: CharSequence?,
-                    start: Int,
-                    count: Int,
-                    after: Int
-                ) = Unit
-
-                override fun onTextChanged(
-                    text: CharSequence?,
-                    start: Int,
-                    before: Int,
-                    count: Int
-                ) {
-                    updateMemoryResults(
-                        text?.toString().orEmpty()
-                    )
-                }
-
-                override fun afterTextChanged(
-                    editable: Editable?
-                ) = Unit
+        addView(
+            searchInput,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(6)
             }
         )
 
-        memoriesDialog = AlertDialog.Builder(this@MainActivity)
-            .setTitle("SAVED MEMORIES (${longTermMemories.size})")
-            .setView(contentLayout)
-            .setNegativeButton("CLOSE", null)
-            .apply {
-
-                if (longTermMemories.isNotEmpty()) {
-
-                    setPositiveButton("CLEAR ALL") { _, _ ->
-
-                        AlertDialog.Builder(this@MainActivity)
-                            .setTitle("Clear all memories?")
-                            .setMessage(
-                                "This permanently clears all saved memories " +
-                                "on this phone. Your chat history will remain."
-                            )
-                            .setNegativeButton("CANCEL", null)
-                            .setPositiveButton("CLEAR ALL") { _, _ ->
-
-                                longTermMemories.clear()
-                                saveLongTermMemories()
-
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "All saved memories cleared.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            .show()
-                    }
-                }
+        addView(
+            exportButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(8)
             }
-            .create()
+        )
 
-        memoriesDialog.show()
-
-        memoriesDialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.90).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
+        addView(
+            scrollView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(300)
+            )
         )
     }
+
+    updateMemoryResults("")
+
+    searchInput.addTextChangedListener(
+        object : TextWatcher {
+
+            override fun beforeTextChanged(
+                text: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
+            ) = Unit
+
+            override fun onTextChanged(
+                text: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
+            ) {
+                updateMemoryResults(
+                    text?.toString().orEmpty()
+                )
+            }
+
+            override fun afterTextChanged(
+                editable: Editable?
+            ) = Unit
+        }
+    )
+
+    memoriesDialog = AlertDialog.Builder(this@MainActivity)
+        .setTitle("SAVED MEMORIES (${longTermMemories.size})")
+        .setView(contentLayout)
+        .setNegativeButton("CLOSE", null)
+        .apply {
+
+            if (longTermMemories.isNotEmpty()) {
+
+                setPositiveButton("CLEAR ALL") { _, _ ->
+
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Clear all memories?")
+                        .setMessage(
+                            "This permanently clears all saved memories " +
+                            "on this phone. Your chat history will remain."
+                        )
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("CLEAR ALL") { _, _ ->
+
+                            longTermMemories.clear()
+                            saveLongTermMemories()
+
+                            memoriesDialog.setTitle("SAVED MEMORIES (0)")
+                            updateMemoryResults("")
+
+                            Toast.makeText(
+                                this@MainActivity,
+                                "All saved memories cleared.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        .show()
+                }
+            }
+        }
+        .create()
+
+    memoriesDialog.show()
+
+    memoriesDialog.window?.setLayout(
+        (resources.displayMetrics.widthPixels * 0.90).toInt(),
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    )
+}
+
 
     private fun addLocalExchange(
         userMessage: String,
