@@ -503,7 +503,10 @@ private fun recordTaskHistory(
 
 
     
+
 private fun showTaskApprovalHistory() {
+
+    var selectedStatus = "ALL"
 
     val searchInput = EditText(this).apply {
         hint = "Search task history..."
@@ -511,7 +514,6 @@ private fun showTaskApprovalHistory() {
         setTextColor(Color.BLACK)
         setHintTextColor(Color.GRAY)
         setPadding(dp(12), dp(10), dp(12), dp(10))
-        
     }
 
     val historyView = TextView(this).apply {
@@ -520,9 +522,33 @@ private fun showTaskApprovalHistory() {
         setPadding(dp(16), dp(16), dp(16), dp(16))
     }
 
+    val filterRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    val filterButtons = mutableListOf<Button>()
+
     fun updateHistory(query: String = "") {
-        val filteredHistory = taskApprovalHistory.filter {
-            it.contains(query, ignoreCase = true)
+
+        val filteredHistory = taskApprovalHistory.filter { entry ->
+
+            val matchesSearch =
+                entry.contains(query, ignoreCase = true)
+
+            val matchesStatus = when (selectedStatus) {
+                "APPROVED" ->
+                    entry.contains("approved", ignoreCase = true)
+
+                "REVIEWED" ->
+                    entry.contains("reviewed", ignoreCase = true)
+
+                "CANCELLED" ->
+                    entry.contains("cancel", ignoreCase = true)
+
+                else -> true
+            }
+
+            matchesSearch && matchesStatus
         }
 
         historyView.text = when {
@@ -540,7 +566,53 @@ private fun showTaskApprovalHistory() {
         }
     }
 
+    val statuses = listOf(
+        "ALL",
+        "APPROVED",
+        "REVIEWED",
+        "CANCELLED"
+    )
+
+    statuses.forEach { status ->
+
+        val filterButton = Button(this).apply {
+            text = status
+            textSize = 9f
+            isAllCaps = false
+
+            setOnClickListener {
+                selectedStatus = status
+
+                filterButtons.forEach { button ->
+                    button.alpha =
+                        if (button.tag == selectedStatus) 1f
+                        else 0.55f
+                }
+
+                updateHistory(
+                    searchInput.text.toString()
+                )
+            }
+        }
+
+        filterButton.tag = status
+        filterButton.alpha =
+            if (status == "ALL") 1f else 0.55f
+
+        filterButtons.add(filterButton)
+
+        filterRow.addView(
+            filterButton,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
+    }
+
     searchInput.addTextChangedListener(object : TextWatcher {
+
         override fun beforeTextChanged(
             s: CharSequence?,
             start: Int,
@@ -572,6 +644,14 @@ private fun showTaskApprovalHistory() {
 
         addView(
             searchInput,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        addView(
+            filterRow,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
