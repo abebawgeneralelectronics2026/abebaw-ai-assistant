@@ -511,7 +511,7 @@ private fun showTaskApprovalHistory() {
         setTextColor(Color.BLACK)
         setHintTextColor(Color.GRAY)
         setPadding(dp(12), dp(10), dp(12), dp(10))
-        singleLine = true
+        
     }
 
     val historyView = TextView(this).apply {
