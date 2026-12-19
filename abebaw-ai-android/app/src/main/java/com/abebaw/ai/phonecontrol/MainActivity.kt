@@ -1176,23 +1176,29 @@ private fun reviewTaskWithAI(task: String) {
     preview.text =
         "Please wait...\n\nABEB AW AI is preparing your task plan."
 
+    
     val prompt =
-        "You are ABEB AW AI, the user's safe, approval-first assistant.\n\n" +
-        "Review this request: " + task + "\n\n" +
-        "Write a concise review in plain text only. Do not include a greeting, " +
-        "brand introduction, Markdown symbols, asterisks, hash marks, or divider lines. " +
-        "Do not repeat the full request unnecessarily. Use these four headings exactly: " +
-        "REQUEST SUMMARY, PROPOSED PLAN, RISKS AND PERMISSIONS, APPROVAL STATUS. " +
-        "Keep the whole review under 150 words.\n\n" +
-        "If the request is a simple question or information request, say that it can be " +
-        "answered in chat and that no phone action or special permission is needed. " +
-        "Do not tell the user to navigate the phone to find an answer when a direct " +
-        "chat answer is appropriate. Do not invent information you do not know.\n\n" +
-        "If the request involves a device task, give only the essential safe steps. " +
-        "Identify realistic risks and permissions; do not claim that every task is risk-free. " +
-        "Flag deletion, reset, security, account, payment, transfer, and settings changes " +
-        "for extra confirmation. Never execute or claim to execute anything. " +
-        "State that this is a proposal only and the user remains in control."
+        "You are ABEB AW AI, a precise and safety-focused assistant.\n\n" +
+        "Review this user request: " + task + "\n\n" +
+        "Follow these formatting rules strictly:\n" +
+        "1. Use exactly these four headings, each only once:\n" +
+        "REQUEST SUMMARY\n" +
+        "PROPOSED PLAN\n" +
+        "RISKS AND PERMISSIONS\n" +
+        "APPROVAL STATUS\n" +
+        "2. Put the answer for each heading on the next line.\n" +
+        "3. Never repeat a heading or add extra headings.\n" +
+        "4. Use plain text only. No Markdown, asterisks, greetings, " +
+        "introductions, or divider lines.\n" +
+        "5. Keep the entire review under 100 words.\n\n" +
+        "For simple questions, explain that the answer can be given " +
+        "directly in chat without phone actions or special permissions.\n" +
+        "For device tasks, describe only essential proposed steps " +
+        "and identify realistic risks and required permissions.\n" +
+        "Flag deletion, reset, security, account, payment, transfer, " +
+        "and settings changes for extra confirmation.\n\n" +
+        "Never claim to have performed an action. Approval is not " +
+        "execution. The user remains in control. This is a proposal only."
 
     executor.execute {
 
