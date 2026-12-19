@@ -504,6 +504,7 @@ private fun recordTaskHistory(
 
     
 
+
 private fun showTaskApprovalHistory() {
 
     var selectedStatus = "ALL"
@@ -589,9 +590,7 @@ private fun showTaskApprovalHistory() {
                         else 0.55f
                 }
 
-                updateHistory(
-                    searchInput.text.toString()
-                )
+                updateHistory(searchInput.text.toString())
             }
         }
 
@@ -667,12 +666,46 @@ private fun showTaskApprovalHistory() {
         )
     }
 
-    AlertDialog.Builder(this)
+    val historyDialog = AlertDialog.Builder(this)
         .setTitle("TASK APPROVAL HISTORY")
         .setView(layout)
+        .setNeutralButton("CLEAR HISTORY", null)
         .setPositiveButton("CLOSE", null)
-        .show()
+        .create()
+
+    historyDialog.show()
+
+    historyDialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+        .setOnClickListener {
+
+            AlertDialog.Builder(this)
+                .setTitle("Clear task history?")
+                .setMessage(
+                    "Are you sure you want to permanently " +
+                    "delete all task history records?\n\n" +
+                    "This cannot be undone."
+                )
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("DELETE HISTORY") { _, _ ->
+
+                    taskApprovalHistory.clear()
+                    saveTaskApprovalHistory()
+
+                    searchInput.text.clear()
+                    selectedStatus = "ALL"
+
+                    filterButtons.forEach { button ->
+                        button.alpha =
+                            if (button.tag == "ALL") 1f
+                            else 0.55f
+                    }
+
+                    updateHistory()
+                }
+                .show()
+        }
 }
+
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
     private fun showSavedMemories() {
