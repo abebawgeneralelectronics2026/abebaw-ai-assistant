@@ -1078,6 +1078,7 @@ private fun showSavedMemories() {
         ViewGroup.LayoutParams.WRAP_CONTENT
     )
 }
+import android.content.Context
 
 
     private fun addLocalExchange(
