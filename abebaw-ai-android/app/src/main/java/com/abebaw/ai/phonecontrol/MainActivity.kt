@@ -505,6 +505,7 @@ private fun recordTaskHistory(
     
 
 
+
 private fun showTaskApprovalHistory() {
 
     var selectedStatus = "ALL"
@@ -637,6 +638,52 @@ private fun showTaskApprovalHistory() {
         addView(historyView)
     }
 
+    val exportButton = Button(this).apply {
+        text = "EXPORT & SHARE"
+        setOnClickListener {
+
+            if (taskApprovalHistory.isEmpty()) {
+
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "No task history to export.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+
+            } else {
+
+                val exportText =
+                    "ABEB AW AI\n" +
+                    "TASK APPROVAL HISTORY\n\n" +
+                    taskApprovalHistory.mapIndexed { index, entry ->
+                        "${index + 1}. $entry"
+                    }.joinToString("\n\n--------------------\n\n")
+
+                val shareIntent =
+                    android.content.Intent(
+                        android.content.Intent.ACTION_SEND
+                    ).apply {
+                        type = "text/plain"
+                        putExtra(
+                            android.content.Intent.EXTRA_SUBJECT,
+                            "ABEB AW AI Task History"
+                        )
+                        putExtra(
+                            android.content.Intent.EXTRA_TEXT,
+                            exportText
+                        )
+                    }
+
+                startActivity(
+                    android.content.Intent.createChooser(
+                        shareIntent,
+                        "Share ABEB AW AI Task History"
+                    )
+                )
+            }
+        }
+    }
+
     val layout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -651,6 +698,14 @@ private fun showTaskApprovalHistory() {
 
         addView(
             filterRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        addView(
+            exportButton,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -705,6 +760,7 @@ private fun showTaskApprovalHistory() {
                 .show()
         }
 }
+
 
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
