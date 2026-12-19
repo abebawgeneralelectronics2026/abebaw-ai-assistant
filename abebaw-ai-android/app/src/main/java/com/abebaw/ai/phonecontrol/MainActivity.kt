@@ -476,22 +476,31 @@ renderChatHistory()
         }
     }
 
-    private fun recordTaskHistory(
-        status: String,
-        task: String
-    ) {
-        val entry = "$status\n$task"
 
-        taskApprovalHistory.add(0, entry)
+private fun recordTaskHistory(
+    status: String,
+    task: String
+) {
+    val timestamp =
+        java.text.SimpleDateFormat(
+            "yyyy-MM-dd HH:mm:ss",
+            java.util.Locale.getDefault()
+        ).format(java.util.Date())
 
-        while (taskApprovalHistory.size > 50) {
-            taskApprovalHistory.removeAt(
-                taskApprovalHistory.lastIndex
-            )
-        }
+    val entry =
+        "$status\n$task\nDate/time: $timestamp"
 
-        saveTaskApprovalHistory()
+    taskApprovalHistory.add(0, entry)
+
+    while (taskApprovalHistory.size > 50) {
+        taskApprovalHistory.removeAt(
+            taskApprovalHistory.lastIndex
+        )
     }
+
+    saveTaskApprovalHistory()
+}
+
 
     private fun showTaskApprovalHistory() {
 
