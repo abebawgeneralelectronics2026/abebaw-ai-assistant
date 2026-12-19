@@ -502,40 +502,97 @@ private fun recordTaskHistory(
 }
 
 
-    private fun showTaskApprovalHistory() {
+    
+private fun showTaskApprovalHistory() {
 
-        val historyText = if (taskApprovalHistory.isEmpty()) {
-            "No task history yet.\n\n" +
-                "Reviewed and approved tasks will appear here."
-        } else {
-            taskApprovalHistory.mapIndexed { index, entry ->
-                "${index + 1}. $entry"
-            }.joinToString("\n\n--------------------\n\n")
-        }
-
-        val historyView = TextView(this).apply {
-            text = historyText
-            textSize = 15f
-            setTextColor(Color.BLACK)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-
-        val scrollView = ScrollView(this).apply {
-            addView(
-                historyView,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("TASK APPROVAL HISTORY")
-            .setView(scrollView)
-            .setPositiveButton("CLOSE", null)
-            .show()
+    val searchInput = EditText(this).apply {
+        hint = "Search task history..."
+        textSize = 15f
+        setTextColor(Color.BLACK)
+        setHintTextColor(Color.GRAY)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        singleLine = true
     }
+
+    val historyView = TextView(this).apply {
+        textSize = 15f
+        setTextColor(Color.BLACK)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
+
+    fun updateHistory(query: String = "") {
+        val filteredHistory = taskApprovalHistory.filter {
+            it.contains(query, ignoreCase = true)
+        }
+
+        historyView.text = when {
+            taskApprovalHistory.isEmpty() ->
+                "No task history yet.\n\n" +
+                "Reviewed and approved tasks will appear here."
+
+            filteredHistory.isEmpty() ->
+                "No matching task history found."
+
+            else ->
+                filteredHistory.mapIndexed { index, entry ->
+                    "${index + 1}. $entry"
+                }.joinToString("\n\n--------------------\n\n")
+        }
+    }
+
+    searchInput.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(
+            s: CharSequence?,
+            start: Int,
+            count: Int,
+            after: Int
+        ) {}
+
+        override fun onTextChanged(
+            s: CharSequence?,
+            start: Int,
+            before: Int,
+            count: Int
+        ) {
+            updateHistory(s?.toString() ?: "")
+        }
+
+        override fun afterTextChanged(s: Editable?) {}
+    })
+
+    updateHistory()
+
+    val scrollView = ScrollView(this).apply {
+        addView(historyView)
+    }
+
+    val layout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+
+        addView(
+            searchInput,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        addView(
+            scrollView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(350)
+            )
+        )
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("TASK APPROVAL HISTORY")
+        .setView(layout)
+        .setPositiveButton("CLOSE", null)
+        .show()
+}
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
     private fun showSavedMemories() {
