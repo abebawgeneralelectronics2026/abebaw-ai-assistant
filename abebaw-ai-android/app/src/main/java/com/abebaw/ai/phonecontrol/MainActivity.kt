@@ -3,6 +3,7 @@ package com.abebaw.ai.phonecontrol
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.content.Context
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -783,10 +785,14 @@ private fun showSavedMemories() {
     }
 
     val exportButton = Button(this).apply {
-        text = "EXPORT & SHARE"
-        textSize = 13f
-    }
+    text = "EXPORT & SHARE"
+    textSize = 13f
+}
 
+val importButton = Button(this).apply {
+    text = "IMPORT & RESTORE"
+    textSize = 13f
+}
     val memoryList = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
     }
@@ -1112,7 +1118,19 @@ private fun showSavedMemories() {
             )
         }
     }
+importButton.setOnClickListener {
 
+    val intent = android.content.Intent(
+        android.content.Intent.ACTION_OPEN_DOCUMENT
+    ).apply {
+        addCategory(
+            android.content.Intent.CATEGORY_OPENABLE
+        )
+        type = "text/plain"
+    }
+
+    startActivityForResult(intent, 2001)
+}
     val contentLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -1136,7 +1154,15 @@ private fun showSavedMemories() {
                 bottomMargin = dp(8)
             }
         )
-
+addView(
+    importButton,
+    LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+    ).apply {
+        bottomMargin = dp(8)
+    }
+)
         addView(
             scrollView,
             LinearLayout.LayoutParams(
@@ -1823,7 +1849,111 @@ private fun reviewTaskWithAI(task: String) {
             Toast.LENGTH_LONG
         ).show()
     }
+override fun onActivityResult(
+    requestCode: Int,
+    resultCode: Int,
+    data: android.content.Intent?
+) {
+    super.onActivityResult(requestCode, resultCode, data)
 
+    if (requestCode != 2001 ||
+        resultCode != Activity.RESULT_OK
+    ) return
+
+    val uri = data?.data ?: return
+
+    try {
+        val backupText = contentResolver
+            .openInputStream(uri)
+            ?.bufferedReader()
+            ?.use { it.readText() }
+            ?: throw Exception("Could not read backup file.")
+
+        if (
+            !backupText.contains("ABEB AW AI") ||
+            !backupText.contains("SAVED MEMORIES BACKUP")
+        ) {
+            throw Exception("This is not a valid ABEB AW AI memory backup.")
+        }
+
+        val parts = Regex("(?m)^\\d+\\. ")
+            .split(backupText)
+
+        val importedMemories = parts
+            .drop(1)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+        if (importedMemories.isEmpty()) {
+            throw Exception("No memories were found in this backup.")
+        }
+
+        val newMemories = importedMemories
+            .distinctBy { it.lowercase() }
+            .filter { imported ->
+                longTermMemories.none {
+                    it.equals(imported, ignoreCase = true)
+                }
+            }
+
+        val availableSlots = (30 - longTermMemories.size)
+            .coerceAtLeast(0)
+
+        val memoriesToRestore = newMemories
+            .take(availableSlots)
+
+        val preview = buildString {
+            append("Memories found: ${importedMemories.size}\n")
+            append("New memories: ${newMemories.size}\n")
+            append("Already saved: ${importedMemories.size - newMemories.size}\n")
+            append("Can restore now: ${memoriesToRestore.size}\n\n")
+            append("Existing memories will not be deleted.\n")
+            append("Maximum storage: 30 memories.\n\n")
+            append("Preview:\n")
+
+            memoriesToRestore.take(5).forEachIndexed { index, memory ->
+                append("\n${index + 1}. $memory")
+            }
+
+            if (memoriesToRestore.size > 5) {
+                append("\n\nAnd ${memoriesToRestore.size - 5} more...")
+            }
+        }
+
+        AlertDialog.Builder(this@MainActivity)
+            .setTitle("RESTORE MEMORY BACKUP")
+            .setMessage(preview)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("RESTORE") { _, _ ->
+
+                if (memoriesToRestore.isNotEmpty()) {
+                    longTermMemories.addAll(memoriesToRestore)
+                    saveLongTermMemories()
+
+                    Toast.makeText(
+                        this@MainActivity,
+                        "${memoriesToRestore.size} memories restored.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "No new memories to restore.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .show()
+
+    } catch (e: Exception) {
+
+        Toast.makeText(
+            this@MainActivity,
+            "Import failed: ${e.message}",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
     override fun onDestroy() {
         executor.shutdownNow()
         super.onDestroy()
