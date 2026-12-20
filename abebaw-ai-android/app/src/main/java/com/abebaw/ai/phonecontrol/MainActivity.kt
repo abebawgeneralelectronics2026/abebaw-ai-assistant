@@ -766,6 +766,7 @@ private fun showTaskApprovalHistory() {
 
 
 
+
 private fun showSavedMemories() {
 
     val searchInput = EditText(this).apply {
@@ -863,9 +864,142 @@ private fun showSavedMemories() {
                 setPadding(dp(6), dp(8), dp(6), dp(8))
             }
 
+            val editButton = Button(this).apply {
+                text = "EDIT"
+                textSize = 10f
+
+                setOnClickListener {
+
+                    val editInput = EditText(this@MainActivity).apply {
+                        setText(memory)
+                        setSelection(text.length)
+                        textSize = 15f
+                        setTextColor(Color.BLACK)
+                        setPadding(
+                            dp(12),
+                            dp(12),
+                            dp(12),
+                            dp(12)
+                        )
+                        minLines = 3
+                        maxLines = 6
+                        background = roundedBackground(
+                            Color.rgb(238, 238, 238),
+                            12
+                        )
+                    }
+
+                    val editContainer = LinearLayout(
+                        this@MainActivity
+                    ).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(
+                            dp(20),
+                            dp(12),
+                            dp(20),
+                            dp(4)
+                        )
+
+                        addView(
+                            editInput,
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            )
+                        )
+                    }
+
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("EDIT SAVED MEMORY")
+                        .setMessage("Update your saved memory below.")
+                        .setView(editContainer)
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("SAVE", null)
+                        .create()
+                        .apply {
+
+                            setOnShowListener {
+
+                                getButton(
+                                    AlertDialog.BUTTON_POSITIVE
+                                ).setOnClickListener {
+
+                                    val updatedMemory =
+                                        editInput.text.toString().trim()
+
+                                    if (updatedMemory.isEmpty()) {
+
+                                        editInput.error =
+                                            "Memory cannot be empty."
+
+                                        return@setOnClickListener
+                                    }
+
+                                    val duplicateExists =
+                                        longTermMemories.anyIndexed { index, item ->
+                                            index != memoryIndex &&
+                                            item.equals(
+                                                updatedMemory,
+                                                ignoreCase = true
+                                            )
+                                        }
+
+                                    if (duplicateExists) {
+
+                                        editInput.error =
+                                            "This memory already exists."
+
+                                        return@setOnClickListener
+                                    }
+
+                                    if (
+                                        longTermMemories.getOrNull(
+                                            memoryIndex
+                                        ) != memory
+                                    ) {
+
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Memory changed. Please reopen the list.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+
+                                        dismiss()
+                                        return@setOnClickListener
+                                    }
+
+                                    longTermMemories[memoryIndex] =
+                                        updatedMemory
+
+                                    saveLongTermMemories()
+
+                                    memoriesDialog.setTitle(
+                                        "SAVED MEMORIES " +
+                                        "(${longTermMemories.size})"
+                                    )
+
+                                    updateMemoryResults(
+                                        searchInput.text.toString()
+                                    )
+
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Memory updated successfully.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+
+                                    dismiss()
+                                }
+                            }
+
+                            show()
+                        }
+                }
+            }
+
             val deleteButton = Button(this).apply {
                 text = "DELETE"
-                textSize = 11f
+                textSize = 10f
 
                 setOnClickListener {
 
@@ -882,6 +1016,7 @@ private fun showSavedMemories() {
                                 longTermMemories.getOrNull(memoryIndex) ==
                                 memory
                             ) {
+
                                 longTermMemories.removeAt(memoryIndex)
                                 saveLongTermMemories()
 
@@ -914,6 +1049,7 @@ private fun showSavedMemories() {
                 )
             )
 
+            memoryRow.addView(editButton)
             memoryRow.addView(deleteButton)
 
             memoryList.addView(
@@ -958,6 +1094,7 @@ private fun showSavedMemories() {
                 android.content.Intent(
                     android.content.Intent.ACTION_SEND
                 ).apply {
+
                     type = "text/plain"
 
                     putExtra(
