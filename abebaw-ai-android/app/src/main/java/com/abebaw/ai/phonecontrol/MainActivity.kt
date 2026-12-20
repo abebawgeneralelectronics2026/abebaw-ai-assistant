@@ -765,6 +765,7 @@ private fun showTaskApprovalHistory() {
     // SEARCH, VIEW AND DELETE SAVED MEMORIES
 
 
+
 private fun showSavedMemories() {
 
     val searchInput = EditText(this).apply {
@@ -811,7 +812,7 @@ private fun showSavedMemories() {
         val searchTerm = query.trim()
 
         val matches = longTermMemories.mapIndexedNotNull {
-                index, memory ->
+            index, memory ->
             if (memory.contains(searchTerm, ignoreCase = true)) {
                 index to memory
             } else {
@@ -820,6 +821,7 @@ private fun showSavedMemories() {
         }
 
         if (longTermMemories.isEmpty()) {
+
             val emptyText = TextView(this).apply {
                 text = "You have no saved memories yet.\n\n" +
                     "To save one, send:\n\n" +
@@ -834,6 +836,7 @@ private fun showSavedMemories() {
         }
 
         if (matches.isEmpty()) {
+
             val emptyText = TextView(this).apply {
                 text = "No saved memories match \"$searchTerm\"."
                 textSize = 16f
@@ -951,20 +954,25 @@ private fun showSavedMemories() {
                 }
             }
 
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(
-                    Intent.EXTRA_SUBJECT,
-                    "ABEB AW AI Saved Memories"
-                )
-                putExtra(
-                    Intent.EXTRA_TEXT,
-                    exportText
-                )
-            }
+            val shareIntent =
+                android.content.Intent(
+                    android.content.Intent.ACTION_SEND
+                ).apply {
+                    type = "text/plain"
+
+                    putExtra(
+                        android.content.Intent.EXTRA_SUBJECT,
+                        "ABEB AW AI Saved Memories"
+                    )
+
+                    putExtra(
+                        android.content.Intent.EXTRA_TEXT,
+                        exportText
+                    )
+                }
 
             startActivity(
-                Intent.createChooser(
+                android.content.Intent.createChooser(
                     shareIntent,
                     "Share ABEB AW AI Saved Memories"
                 )
@@ -1078,7 +1086,6 @@ private fun showSavedMemories() {
         ViewGroup.LayoutParams.WRAP_CONTENT
     )
 }
-import android.content.Context
 
 
     private fun addLocalExchange(
