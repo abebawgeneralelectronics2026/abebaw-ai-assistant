@@ -936,14 +936,10 @@ private fun showSavedMemories() {
                                     }
 
                                     val duplicateExists =
-                                        longTermMemories.anyIndexed { index, item ->
-                                            index != memoryIndex &&
-                                            item.equals(
-                                                updatedMemory,
-                                                ignoreCase = true
-                                            )
-                                        }
-
+    longTermMemories.withIndex().any { (index, item) ->
+        index != memoryIndex &&
+        item.equals(updatedMemory, ignoreCase = true)
+    }
                                     if (duplicateExists) {
 
                                         editInput.error =
