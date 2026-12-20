@@ -1,7 +1,7 @@
 
 package com.abebaw.ai.phonecontrol
 
-import android.app.Activity
+
 import android.app.AlertDialog
 import android.app.Activity
 import android.graphics.Color
