@@ -875,12 +875,30 @@ var newestFirst = true
         fun updateMemoryResults(query: String) {
             ensureMemoryDateAlignment()
             memoryList.removeAllViews()
+val memoryCount = longTermMemories.size
+
 val capacityText = TextView(this).apply {
-    text = "SAVED MEMORIES: ${longTermMemories.size} / 30\n" +
-        "${(30 - longTermMemories.size).coerceAtLeast(0)} spaces remaining"
+    text = when {
+        memoryCount >= 30 ->
+            "MEMORY STORAGE FULL: 30 / 30\nNo free spaces remaining."
+
+        memoryCount >= 25 ->
+            "MEMORY STORAGE ALMOST FULL: $memoryCount / 30\n" +
+                "Only ${30 - memoryCount} spaces remaining."
+
+        else ->
+            "SAVED MEMORIES: $memoryCount / 30\n" +
+                "${30 - memoryCount} spaces remaining."
+    }
 
     textSize = 15f
-    setTextColor(Color.rgb(212, 175, 55))
+    setTextColor(
+        if (memoryCount >= 25) {
+            Color.RED
+        } else {
+            Color.rgb(212, 175, 55)
+        }
+    )
     setTypeface(null, Typeface.BOLD)
     setPadding(dp(12), dp(12), dp(12), dp(12))
 }
