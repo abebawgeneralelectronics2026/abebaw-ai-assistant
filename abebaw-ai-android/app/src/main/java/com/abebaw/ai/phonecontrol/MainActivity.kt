@@ -837,23 +837,22 @@ var newestFirst = true
             textSize = 13f
         }
         val sortButton = Button(this).apply {
-            text = "SORT: NEWEST FIRST"
-            textSize = 13f
+    text = "SORT: NEWEST FIRST"
+    textSize = 13f
 
-            setOnClickListener {
-                newestFirst = !newestFirst
+    setOnClickListener {
+        newestFirst = !newestFirst
 
-                text = if (newestFirst) {
-                    "SORT: NEWEST FIRST"
-                } else {
-                    "SORT: OLDEST FIRST"
-                }
-
-                updateMemoryResults(
-                    searchInput.text.toString()
-                )
-            }
+        text = if (newestFirst) {
+            "SORT: NEWEST FIRST"
+        } else {
+            "SORT: OLDEST FIRST"
         }
+
+        searchInput.text =
+            searchInput.text
+    }
+}
         val memoryList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
