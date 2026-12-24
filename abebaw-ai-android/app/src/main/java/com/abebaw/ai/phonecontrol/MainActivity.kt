@@ -813,7 +813,7 @@ class MainActivity : Activity() {
 
     private fun showSavedMemories() {
         ensureMemoryDateAlignment()
-
+var newestFirst = true
         val searchInput = EditText(this).apply {
             hint = "Search saved memories..."
             setSingleLine(true)
@@ -836,7 +836,24 @@ class MainActivity : Activity() {
             text = "IMPORT & RESTORE"
             textSize = 13f
         }
+        val sortButton = Button(this).apply {
+            text = "SORT: NEWEST FIRST"
+            textSize = 13f
 
+            setOnClickListener {
+                newestFirst = !newestFirst
+
+                text = if (newestFirst) {
+                    "SORT: NEWEST FIRST"
+                } else {
+                    "SORT: OLDEST FIRST"
+                }
+
+                updateMemoryResults(
+                    searchInput.text.toString()
+                )
+            }
+        }
         val memoryList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -862,12 +879,30 @@ class MainActivity : Activity() {
 
             val searchTerm = query.trim()
 
-            val matches = longTermMemories.mapIndexedNotNull {
+                        val matches = longTermMemories.mapIndexedNotNull {
                 index, memory ->
                 if (memory.contains(searchTerm, ignoreCase = true)) {
                     index to memory
                 } else {
                     null
+                }
+            }.sortedWith { first, second ->
+
+                val firstDate =
+                    longTermMemoryDates.getOrNull(first.first) ?: 0L
+
+                val secondDate =
+                    longTermMemoryDates.getOrNull(second.first) ?: 0L
+
+                when {
+                    firstDate <= 0L && secondDate > 0L -> 1
+                    firstDate > 0L && secondDate <= 0L -> -1
+
+                    newestFirst ->
+                        secondDate.compareTo(firstDate)
+
+                    else ->
+                        firstDate.compareTo(secondDate)
                 }
             }
 
@@ -1227,7 +1262,15 @@ class MainActivity : Activity() {
                     bottomMargin = dp(8)
                 }
             )
-
+            addView(
+                sortButton,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+            )
             addView(
                 scrollView,
                 LinearLayout.LayoutParams(
