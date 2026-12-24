@@ -875,7 +875,17 @@ var newestFirst = true
         fun updateMemoryResults(query: String) {
             ensureMemoryDateAlignment()
             memoryList.removeAllViews()
+val capacityText = TextView(this).apply {
+    text = "SAVED MEMORIES: ${longTermMemories.size} / 30\n" +
+        "${(30 - longTermMemories.size).coerceAtLeast(0)} spaces remaining"
 
+    textSize = 15f
+    setTextColor(Color.rgb(212, 175, 55))
+    setTypeface(null, Typeface.BOLD)
+    setPadding(dp(12), dp(12), dp(12), dp(12))
+}
+
+memoryList.addView(capacityText)
             val searchTerm = query.trim()
 
                         val matches = longTermMemories.mapIndexedNotNull {
