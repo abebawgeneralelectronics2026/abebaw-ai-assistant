@@ -1,7 +1,6 @@
 
 package com.abebaw.ai.phonecontrol
 
-
 import android.app.AlertDialog
 import android.app.Activity
 import android.graphics.Color
@@ -11,7 +10,6 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.content.Context
-import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -36,15 +34,20 @@ class MainActivity : Activity() {
     private lateinit var approveButton: Button
     private lateinit var askButton: Button
     private lateinit var thinkingText: TextView
-private lateinit var reviewButton: Button
-    private var reviewedTask = ""
-private val taskApprovalHistory =
-    mutableListOf<String>()
-    private val chatHistory =
-        mutableListOf<Pair<String, String>>()
+    private lateinit var reviewButton: Button
 
-    private val longTermMemories =
-        mutableListOf<String>()
+    private var reviewedTask = ""
+
+    private val taskApprovalHistory = mutableListOf<String>()
+    private val chatHistory = mutableListOf<Pair<String, String>>()
+
+    private val longTermMemories = mutableListOf<String>()
+    private val longTermMemoryDates = mutableListOf<Long>()
+
+    private data class MemoryBackupEntry(
+        val text: String,
+        val timestamp: Long
+    )
 
     private val preferences by lazy {
         getSharedPreferences(
@@ -73,6 +76,33 @@ private val taskApprovalHistory =
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun ensureMemoryDateAlignment() {
+        while (longTermMemoryDates.size < longTermMemories.size) {
+            longTermMemoryDates.add(0L)
+        }
+
+        while (longTermMemoryDates.size > longTermMemories.size) {
+            longTermMemoryDates.removeAt(
+                longTermMemoryDates.lastIndex
+            )
+        }
+    }
+
+    private fun formatMemoryDate(timestamp: Long): String {
+        if (timestamp <= 0L) {
+            return "Date unknown"
+        }
+
+        return try {
+            java.text.SimpleDateFormat(
+                "dd MMM yyyy, HH:mm",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date(timestamp))
+        } catch (error: Exception) {
+            "Date unknown"
         }
     }
 
@@ -245,64 +275,61 @@ private val taskApprovalHistory =
 
         root.addView(memoryButton)
 
-        root.addView(
-            addText("TASK APPROVAL", 21f, gold)
-        )
-preview = addText(
-    "Your reviewed task plan will appear here.",
-    14f,
-    white
-).apply {
-    gravity = Gravity.START
-    background = roundedBackground(
-        Color.rgb(27, 35, 51),
-        14
-    )
-    setPadding(
-        dp(14),
-        dp(14),
-        dp(14),
-        dp(14)
-    )
-}
+        root.addView(addText("TASK APPROVAL", 21f, gold))
 
-root.addView(
-    preview,
-    LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply {
-        bottomMargin = dp(12)
-    }
-)
-reviewButton = Button(this).apply {
-    text = "REVIEW TASK"
-
-    setOnClickListener {
-        val task = taskInput.text.toString().trim()
-
-        if (task.isEmpty()) {
-            Toast.makeText(
-                this@MainActivity,
-                "Please describe a task first.",
-                Toast.LENGTH_SHORT
-            ).show()
-        } else {
-            reviewTaskWithAI(task)
+        preview = addText(
+            "Your reviewed task plan will appear here.",
+            14f,
+            white
+        ).apply {
+            gravity = Gravity.START
+            background = roundedBackground(
+                Color.rgb(27, 35, 51),
+                14
+            )
+            setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-    }
-}
 
-root.addView(reviewButton)
-val historyButton = Button(this).apply {
-    text = "VIEW TASK HISTORY"
+        root.addView(
+            preview,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(12)
+            }
+        )
 
-    setOnClickListener {
-        showTaskApprovalHistory()
-    }
-}
+        reviewButton = Button(this).apply {
+            text = "REVIEW TASK"
 
-root.addView(historyButton)
+            setOnClickListener {
+                val task = taskInput.text.toString().trim()
+
+                if (task.isEmpty()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Please describe a task first.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    reviewTaskWithAI(task)
+                }
+            }
+        }
+
+        root.addView(reviewButton)
+
+        val historyButton = Button(this).apply {
+            text = "VIEW TASK HISTORY"
+
+            setOnClickListener {
+                showTaskApprovalHistory()
+            }
+        }
+
+        root.addView(historyButton)
+
         approveButton = Button(this).apply {
             text = "APPROVE DEMO"
             isEnabled = false
@@ -321,8 +348,9 @@ root.addView(historyButton)
 
             setOnClickListener {
                 if (reviewedTask.isNotEmpty()) {
-    recordTaskHistory("CANCELLED", reviewedTask)
-}
+                    recordTaskHistory("CANCELLED", reviewedTask)
+                }
+
                 reviewedTask = ""
                 taskInput.setText("")
 
@@ -357,9 +385,9 @@ root.addView(historyButton)
         setContentView(pageScroll)
 
         loadChatHistory()
-loadLongTermMemories()
-loadTaskApprovalHistory()
-renderChatHistory()
+        loadLongTermMemories()
+        loadTaskApprovalHistory()
+        renderChatHistory()
     }
 
     // CHAT HISTORY STORAGE
@@ -405,10 +433,14 @@ renderChatHistory()
     // LONG-TERM MEMORY STORAGE
 
     private fun saveLongTermMemories() {
-        val jsonArray = JSONArray()
+        ensureMemoryDateAlignment()
 
-        longTermMemories.forEach { memory ->
+        val jsonArray = JSONArray()
+        val datesArray = JSONArray()
+
+        longTermMemories.forEachIndexed { index, memory ->
             jsonArray.put(memory)
+            datesArray.put(longTermMemoryDates[index])
         }
 
         preferences.edit()
@@ -416,11 +448,16 @@ renderChatHistory()
                 "long_term_memories",
                 jsonArray.toString()
             )
+            .putString(
+                "long_term_memory_dates",
+                datesArray.toString()
+            )
             .apply()
     }
 
     private fun loadLongTermMemories() {
         longTermMemories.clear()
+        longTermMemoryDates.clear()
 
         val saved = preferences.getString(
             "long_term_memories",
@@ -435,8 +472,31 @@ renderChatHistory()
                     jsonArray.getString(i)
                 )
             }
+
+            val savedDates = preferences.getString(
+                "long_term_memory_dates",
+                null
+            )
+
+            if (savedDates != null) {
+                try {
+                    val datesArray = JSONArray(savedDates)
+
+                    for (i in 0 until datesArray.length()) {
+                        longTermMemoryDates.add(
+                            datesArray.optLong(i, 0L)
+                        )
+                    }
+                } catch (dateError: Exception) {
+                    longTermMemoryDates.clear()
+                }
+            }
+
+            ensureMemoryDateAlignment()
+
         } catch (error: Exception) {
             longTermMemories.clear()
+            longTermMemoryDates.clear()
         }
     }
 
@@ -478,500 +538,548 @@ renderChatHistory()
         }
     }
 
+    private fun recordTaskHistory(
+        status: String,
+        task: String
+    ) {
+        val timestamp =
+            java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date())
 
-private fun recordTaskHistory(
-    status: String,
-    task: String
-) {
-    val timestamp =
-        java.text.SimpleDateFormat(
-            "yyyy-MM-dd HH:mm:ss",
-            java.util.Locale.getDefault()
-        ).format(java.util.Date())
+        val entry =
+            "$status\n$task\nDate/time: $timestamp"
 
-    val entry =
-        "$status\n$task\nDate/time: $timestamp"
+        taskApprovalHistory.add(0, entry)
 
-    taskApprovalHistory.add(0, entry)
-
-    while (taskApprovalHistory.size > 50) {
-        taskApprovalHistory.removeAt(
-            taskApprovalHistory.lastIndex
-        )
-    }
-
-    saveTaskApprovalHistory()
-}
-
-
-    
-
-
-
-private fun showTaskApprovalHistory() {
-
-    var selectedStatus = "ALL"
-
-    val searchInput = EditText(this).apply {
-        hint = "Search task history..."
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        setHintTextColor(Color.GRAY)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-    }
-
-    val historyView = TextView(this).apply {
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-    }
-
-    val filterRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-    }
-
-    val filterButtons = mutableListOf<Button>()
-
-    fun updateHistory(query: String = "") {
-
-        val filteredHistory = taskApprovalHistory.filter { entry ->
-
-            val matchesSearch =
-                entry.contains(query, ignoreCase = true)
-
-            val matchesStatus = when (selectedStatus) {
-                "APPROVED" ->
-                    entry.contains("approved", ignoreCase = true)
-
-                "REVIEWED" ->
-                    entry.contains("reviewed", ignoreCase = true)
-
-                "CANCELLED" ->
-                    entry.contains("cancel", ignoreCase = true)
-
-                else -> true
-            }
-
-            matchesSearch && matchesStatus
+        while (taskApprovalHistory.size > 50) {
+            taskApprovalHistory.removeAt(
+                taskApprovalHistory.lastIndex
+            )
         }
 
-        historyView.text = when {
-            taskApprovalHistory.isEmpty() ->
-                "No task history yet.\n\n" +
-                "Reviewed and approved tasks will appear here."
-
-            filteredHistory.isEmpty() ->
-                "No matching task history found."
-
-            else ->
-                filteredHistory.mapIndexed { index, entry ->
-                    "${index + 1}. $entry"
-                }.joinToString("\n\n--------------------\n\n")
-        }
+        saveTaskApprovalHistory()
     }
 
-    val statuses = listOf(
-        "ALL",
-        "APPROVED",
-        "REVIEWED",
-        "CANCELLED"
-    )
+    // VIEW TASK APPROVAL HISTORY
 
-    statuses.forEach { status ->
+    private fun showTaskApprovalHistory() {
+        var selectedStatus = "ALL"
 
-        val filterButton = Button(this).apply {
-            text = status
-            textSize = 9f
-            isAllCaps = false
+        val searchInput = EditText(this).apply {
+            hint = "Search task history..."
+            textSize = 15f
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.GRAY)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
 
-            setOnClickListener {
-                selectedStatus = status
+        val historyView = TextView(this).apply {
+            textSize = 15f
+            setTextColor(Color.BLACK)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
 
-                filterButtons.forEach { button ->
-                    button.alpha =
-                        if (button.tag == selectedStatus) 1f
-                        else 0.55f
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val filterButtons = mutableListOf<Button>()
+
+        fun updateHistory(query: String = "") {
+            val filteredHistory = taskApprovalHistory.filter { entry ->
+                val matchesSearch =
+                    entry.contains(query, ignoreCase = true)
+
+                val matchesStatus = when (selectedStatus) {
+                    "APPROVED" ->
+                        entry.contains("approved", ignoreCase = true)
+
+                    "REVIEWED" ->
+                        entry.contains("reviewed", ignoreCase = true)
+
+                    "CANCELLED" ->
+                        entry.contains("cancel", ignoreCase = true)
+
+                    else -> true
                 }
 
-                updateHistory(searchInput.text.toString())
+                matchesSearch && matchesStatus
             }
-        }
 
-        filterButton.tag = status
-        filterButton.alpha =
-            if (status == "ALL") 1f else 0.55f
+            historyView.text = when {
+                taskApprovalHistory.isEmpty() ->
+                    "No task history yet.\n\n" +
+                    "Reviewed and approved tasks will appear here."
 
-        filterButtons.add(filterButton)
+                filteredHistory.isEmpty() ->
+                    "No matching task history found."
 
-        filterRow.addView(
-            filterButton,
-            LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
-            )
-        )
-    }
-
-    searchInput.addTextChangedListener(object : TextWatcher {
-
-        override fun beforeTextChanged(
-            s: CharSequence?,
-            start: Int,
-            count: Int,
-            after: Int
-        ) {}
-
-        override fun onTextChanged(
-            s: CharSequence?,
-            start: Int,
-            before: Int,
-            count: Int
-        ) {
-            updateHistory(s?.toString() ?: "")
-        }
-
-        override fun afterTextChanged(s: Editable?) {}
-    })
-
-    updateHistory()
-
-    val scrollView = ScrollView(this).apply {
-        addView(historyView)
-    }
-
-    val exportButton = Button(this).apply {
-        text = "EXPORT & SHARE"
-        setOnClickListener {
-
-            if (taskApprovalHistory.isEmpty()) {
-
-                android.widget.Toast.makeText(
-                    this@MainActivity,
-                    "No task history to export.",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
-
-            } else {
-
-                val exportText =
-                    "ABEB AW AI\n" +
-                    "TASK APPROVAL HISTORY\n\n" +
-                    taskApprovalHistory.mapIndexed { index, entry ->
+                else ->
+                    filteredHistory.mapIndexed { index, entry ->
                         "${index + 1}. $entry"
                     }.joinToString("\n\n--------------------\n\n")
-
-                val shareIntent =
-                    android.content.Intent(
-                        android.content.Intent.ACTION_SEND
-                    ).apply {
-                        type = "text/plain"
-                        putExtra(
-                            android.content.Intent.EXTRA_SUBJECT,
-                            "ABEB AW AI Task History"
-                        )
-                        putExtra(
-                            android.content.Intent.EXTRA_TEXT,
-                            exportText
-                        )
-                    }
-
-                startActivity(
-                    android.content.Intent.createChooser(
-                        shareIntent,
-                        "Share ABEB AW AI Task History"
-                    )
-                )
             }
         }
-    }
 
-    val layout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-
-        addView(
-            searchInput,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+        val statuses = listOf(
+            "ALL",
+            "APPROVED",
+            "REVIEWED",
+            "CANCELLED"
         )
 
-        addView(
-            filterRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
+        statuses.forEach { status ->
+            val filterButton = Button(this).apply {
+                text = status
+                textSize = 9f
+                isAllCaps = false
 
-        addView(
-            exportButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        addView(
-            scrollView,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(350)
-            )
-        )
-    }
-
-    val historyDialog = AlertDialog.Builder(this)
-        .setTitle("TASK APPROVAL HISTORY")
-        .setView(layout)
-        .setNeutralButton("CLEAR HISTORY", null)
-        .setPositiveButton("CLOSE", null)
-        .create()
-
-    historyDialog.show()
-
-    historyDialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-        .setOnClickListener {
-
-            AlertDialog.Builder(this)
-                .setTitle("Clear task history?")
-                .setMessage(
-                    "Are you sure you want to permanently " +
-                    "delete all task history records?\n\n" +
-                    "This cannot be undone."
-                )
-                .setNegativeButton("CANCEL", null)
-                .setPositiveButton("DELETE HISTORY") { _, _ ->
-
-                    taskApprovalHistory.clear()
-                    saveTaskApprovalHistory()
-
-                    searchInput.text.clear()
-                    selectedStatus = "ALL"
+                setOnClickListener {
+                    selectedStatus = status
 
                     filterButtons.forEach { button ->
                         button.alpha =
-                            if (button.tag == "ALL") 1f
+                            if (button.tag == selectedStatus) 1f
                             else 0.55f
                     }
 
-                    updateHistory()
+                    updateHistory(searchInput.text.toString())
                 }
-                .show()
-        }
-}
-
-
-    // SEARCH, VIEW AND DELETE SAVED MEMORIES
-
-
-
-
-private fun showSavedMemories() {
-
-    val searchInput = EditText(this).apply {
-        hint = "Search saved memories..."
-        setSingleLine(true)
-        textSize = 16f
-        setTextColor(Color.BLACK)
-        setHintTextColor(Color.DKGRAY)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        background = roundedBackground(
-            Color.rgb(238, 238, 238),
-            12
-        )
-    }
-
-    val exportButton = Button(this).apply {
-    text = "EXPORT & SHARE"
-    textSize = 13f
-}
-
-val importButton = Button(this).apply {
-    text = "IMPORT & RESTORE"
-    textSize = 13f
-}
-    val memoryList = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-    }
-
-    val scrollView = ScrollView(this).apply {
-        isFillViewport = true
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-    }
-
-    scrollView.addView(
-        memoryList,
-        ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-    )
-
-    lateinit var memoriesDialog: AlertDialog
-
-    fun updateMemoryResults(query: String) {
-
-        memoryList.removeAllViews()
-
-        val searchTerm = query.trim()
-
-        val matches = longTermMemories.mapIndexedNotNull {
-            index, memory ->
-            if (memory.contains(searchTerm, ignoreCase = true)) {
-                index to memory
-            } else {
-                null
             }
+
+            filterButton.tag = status
+            filterButton.alpha =
+                if (status == "ALL") 1f else 0.55f
+
+            filterButtons.add(filterButton)
+
+            filterRow.addView(
+                filterButton,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            )
         }
 
-        if (longTermMemories.isEmpty()) {
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
+            ) {}
 
-            val emptyText = TextView(this).apply {
-                text = "You have no saved memories yet.\n\n" +
-                    "To save one, send:\n\n" +
-                    "Remember: My project is ABEB AW AI."
-                textSize = 16f
-                setTextColor(Color.BLACK)
-                setPadding(dp(8), dp(16), dp(8), dp(16))
+            override fun onTextChanged(
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
+            ) {
+                updateHistory(s?.toString() ?: "")
             }
 
-            memoryList.addView(emptyText)
-            return
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        updateHistory()
+
+        val scrollView = ScrollView(this).apply {
+            addView(historyView)
         }
 
-        if (matches.isEmpty()) {
+        val exportButton = Button(this).apply {
+            text = "EXPORT & SHARE"
 
-            val emptyText = TextView(this).apply {
-                text = "No saved memories match \"$searchTerm\"."
-                textSize = 16f
-                setTextColor(Color.BLACK)
-                setPadding(dp(8), dp(16), dp(8), dp(16))
-            }
+            setOnClickListener {
+                if (taskApprovalHistory.isEmpty()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "No task history to export.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val exportText =
+                        "ABEB AW AI\n" +
+                        "TASK APPROVAL HISTORY\n\n" +
+                        taskApprovalHistory.mapIndexed { index, entry ->
+                            "${index + 1}. $entry"
+                        }.joinToString("\n\n--------------------\n\n")
 
-            memoryList.addView(emptyText)
-            return
-        }
-
-        matches.forEach { (memoryIndex, memory) ->
-
-            val memoryRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(6), dp(6), dp(6), dp(6))
-            }
-
-            val memoryText = TextView(this).apply {
-                text = "${memoryIndex + 1}. $memory"
-                textSize = 15f
-                setTextColor(Color.BLACK)
-                setPadding(dp(6), dp(8), dp(6), dp(8))
-            }
-
-            val editButton = Button(this).apply {
-                text = "EDIT"
-                textSize = 10f
-
-                setOnClickListener {
-
-                    val editInput = EditText(this@MainActivity).apply {
-                        setText(memory)
-                        setSelection(text.length)
-                        textSize = 15f
-                        setTextColor(Color.BLACK)
-                        setPadding(
-                            dp(12),
-                            dp(12),
-                            dp(12),
-                            dp(12)
-                        )
-                        minLines = 3
-                        maxLines = 6
-                        background = roundedBackground(
-                            Color.rgb(238, 238, 238),
-                            12
-                        )
-                    }
-
-                    val editContainer = LinearLayout(
-                        this@MainActivity
-                    ).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(
-                            dp(20),
-                            dp(12),
-                            dp(20),
-                            dp(4)
-                        )
-
-                        addView(
-                            editInput,
-                            LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT
+                    val shareIntent =
+                        android.content.Intent(
+                            android.content.Intent.ACTION_SEND
+                        ).apply {
+                            type = "text/plain"
+                            putExtra(
+                                android.content.Intent.EXTRA_SUBJECT,
+                                "ABEB AW AI Task History"
                             )
+                            putExtra(
+                                android.content.Intent.EXTRA_TEXT,
+                                exportText
+                            )
+                        }
+
+                    startActivity(
+                        android.content.Intent.createChooser(
+                            shareIntent,
+                            "Share ABEB AW AI Task History"
                         )
+                    )
+                }
+            }
+        }
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+
+            addView(
+                searchInput,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+
+            addView(
+                filterRow,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+
+            addView(
+                exportButton,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+
+            addView(
+                scrollView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(350)
+                )
+            )
+        }
+
+        val historyDialog = AlertDialog.Builder(this)
+            .setTitle("TASK APPROVAL HISTORY")
+            .setView(layout)
+            .setNeutralButton("CLEAR HISTORY", null)
+            .setPositiveButton("CLOSE", null)
+            .create()
+
+        historyDialog.show()
+
+        historyDialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+            .setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Clear task history?")
+                    .setMessage(
+                        "Are you sure you want to permanently " +
+                        "delete all task history records?\n\n" +
+                        "This cannot be undone."
+                    )
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("DELETE HISTORY") { _, _ ->
+                        taskApprovalHistory.clear()
+                        saveTaskApprovalHistory()
+
+                        searchInput.text.clear()
+                        selectedStatus = "ALL"
+
+                        filterButtons.forEach { button ->
+                            button.alpha =
+                                if (button.tag == "ALL") 1f
+                                else 0.55f
+                        }
+
+                        updateHistory()
                     }
-
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("EDIT SAVED MEMORY")
-                        .setMessage("Update your saved memory below.")
-                        .setView(editContainer)
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("SAVE", null)
-                        .create()
-                        .apply {
-
-                            setOnShowListener {
-
-                                getButton(
-                                    AlertDialog.BUTTON_POSITIVE
-                                ).setOnClickListener {
-
-                                    val updatedMemory =
-                                        editInput.text.toString().trim()
-
-                                    if (updatedMemory.isEmpty()) {
-
-                                        editInput.error =
-                                            "Memory cannot be empty."
-
-                                        return@setOnClickListener
-                                    }
-
-                                    val duplicateExists =
-    longTermMemories.withIndex().any { (index, item) ->
-        index != memoryIndex &&
-        item.equals(updatedMemory, ignoreCase = true)
+                    .show()
+            }
     }
-                                    if (duplicateExists) {
 
-                                        editInput.error =
-                                            "This memory already exists."
+    // SEARCH, VIEW, EDIT AND DELETE SAVED MEMORIES
 
-                                        return@setOnClickListener
-                                    }
+    private fun showSavedMemories() {
+        ensureMemoryDateAlignment()
 
-                                    if (
-                                        longTermMemories.getOrNull(
-                                            memoryIndex
-                                        ) != memory
-                                    ) {
+        val searchInput = EditText(this).apply {
+            hint = "Search saved memories..."
+            setSingleLine(true)
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.DKGRAY)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedBackground(
+                Color.rgb(238, 238, 238),
+                12
+            )
+        }
+
+        val exportButton = Button(this).apply {
+            text = "EXPORT & SHARE"
+            textSize = 13f
+        }
+
+        val importButton = Button(this).apply {
+            text = "IMPORT & RESTORE"
+            textSize = 13f
+        }
+
+        val memoryList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+
+        scrollView.addView(
+            memoryList,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        lateinit var memoriesDialog: AlertDialog
+
+        fun updateMemoryResults(query: String) {
+            ensureMemoryDateAlignment()
+            memoryList.removeAllViews()
+
+            val searchTerm = query.trim()
+
+            val matches = longTermMemories.mapIndexedNotNull {
+                index, memory ->
+                if (memory.contains(searchTerm, ignoreCase = true)) {
+                    index to memory
+                } else {
+                    null
+                }
+            }
+
+            if (longTermMemories.isEmpty()) {
+                val emptyText = TextView(this).apply {
+                    text = "You have no saved memories yet.\n\n" +
+                        "To save one, send:\n\n" +
+                        "Remember: My project is ABEB AW AI."
+                    textSize = 16f
+                    setTextColor(Color.BLACK)
+                    setPadding(dp(8), dp(16), dp(8), dp(16))
+                }
+
+                memoryList.addView(emptyText)
+                return
+            }
+
+            if (matches.isEmpty()) {
+                val emptyText = TextView(this).apply {
+                    text = "No saved memories match \"$searchTerm\"."
+                    textSize = 16f
+                    setTextColor(Color.BLACK)
+                    setPadding(dp(8), dp(16), dp(8), dp(16))
+                }
+
+                memoryList.addView(emptyText)
+                return
+            }
+
+            matches.forEach { (memoryIndex, memory) ->
+                val memoryRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                }
+
+                val memoryTextContainer = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                }
+
+                val memoryText = TextView(this).apply {
+                    text = "${memoryIndex + 1}. $memory"
+                    textSize = 15f
+                    setTextColor(Color.BLACK)
+                    setPadding(dp(6), dp(5), dp(6), dp(3))
+                }
+
+                val memoryDate = TextView(this).apply {
+                    val timestamp =
+                        longTermMemoryDates.getOrNull(memoryIndex) ?: 0L
+
+                    text = "Created: ${formatMemoryDate(timestamp)}"
+                    textSize = 11f
+                    setTextColor(Color.DKGRAY)
+                    setPadding(dp(6), dp(2), dp(6), dp(7))
+                }
+
+                memoryTextContainer.addView(memoryText)
+                memoryTextContainer.addView(memoryDate)
+
+                val editButton = Button(this).apply {
+                    text = "EDIT"
+                    textSize = 10f
+
+                    setOnClickListener {
+                        val editInput = EditText(this@MainActivity).apply {
+                            setText(memory)
+                            setSelection(text.length)
+                            textSize = 15f
+                            setTextColor(Color.BLACK)
+                            setPadding(
+                                dp(12),
+                                dp(12),
+                                dp(12),
+                                dp(12)
+                            )
+                            minLines = 3
+                            maxLines = 6
+                            background = roundedBackground(
+                                Color.rgb(238, 238, 238),
+                                12
+                            )
+                        }
+
+                        val editContainer = LinearLayout(
+                            this@MainActivity
+                        ).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(
+                                dp(20),
+                                dp(12),
+                                dp(20),
+                                dp(4)
+                            )
+
+                            addView(
+                                editInput,
+                                LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT
+                                )
+                            )
+                        }
+
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("EDIT SAVED MEMORY")
+                            .setMessage("Update your saved memory below.")
+                            .setView(editContainer)
+                            .setNegativeButton("CANCEL", null)
+                            .setPositiveButton("SAVE", null)
+                            .create()
+                            .apply {
+                                setOnShowListener {
+                                    getButton(
+                                        AlertDialog.BUTTON_POSITIVE
+                                    ).setOnClickListener {
+                                        val updatedMemory =
+                                            editInput.text.toString().trim()
+
+                                        if (updatedMemory.isEmpty()) {
+                                            editInput.error =
+                                                "Memory cannot be empty."
+                                            return@setOnClickListener
+                                        }
+
+                                        val duplicateExists =
+                                            longTermMemories.withIndex().any {
+                                                (index, item) ->
+                                                index != memoryIndex &&
+                                                item.equals(
+                                                    updatedMemory,
+                                                    ignoreCase = true
+                                                )
+                                            }
+
+                                        if (duplicateExists) {
+                                            editInput.error =
+                                                "This memory already exists."
+                                            return@setOnClickListener
+                                        }
+
+                                        if (
+                                            longTermMemories.getOrNull(
+                                                memoryIndex
+                                            ) != memory
+                                        ) {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Memory changed. Please reopen the list.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+
+                                            dismiss()
+                                            return@setOnClickListener
+                                        }
+
+                                        // Preserve the original creation date.
+                                        longTermMemories[memoryIndex] =
+                                            updatedMemory
+
+                                        saveLongTermMemories()
+
+                                        memoriesDialog.setTitle(
+                                            "SAVED MEMORIES " +
+                                            "(${longTermMemories.size})"
+                                        )
+
+                                        updateMemoryResults(
+                                            searchInput.text.toString()
+                                        )
 
                                         Toast.makeText(
                                             this@MainActivity,
-                                            "Memory changed. Please reopen the list.",
-                                            Toast.LENGTH_LONG
+                                            "Memory updated successfully.",
+                                            Toast.LENGTH_SHORT
                                         ).show()
 
                                         dismiss()
-                                        return@setOnClickListener
                                     }
+                                }
 
-                                    longTermMemories[memoryIndex] =
-                                        updatedMemory
+                                show()
+                            }
+                    }
+                }
+
+                val deleteButton = Button(this).apply {
+                    text = "DELETE"
+                    textSize = 10f
+
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Delete this memory?")
+                            .setMessage(
+                                "Are you sure you want to delete this " +
+                                "saved memory?\n\n$memory"
+                            )
+                            .setNegativeButton("CANCEL", null)
+                            .setPositiveButton("DELETE") { _, _ ->
+                                if (
+                                    longTermMemories.getOrNull(memoryIndex) ==
+                                    memory
+                                ) {
+                                    longTermMemories.removeAt(memoryIndex)
+
+                                    if (
+                                        memoryIndex < longTermMemoryDates.size
+                                    ) {
+                                        longTermMemoryDates.removeAt(
+                                            memoryIndex
+                                        )
+                                    }
 
                                     saveLongTermMemories()
 
@@ -986,76 +1094,112 @@ val importButton = Button(this).apply {
 
                                     Toast.makeText(
                                         this@MainActivity,
-                                        "Memory updated successfully.",
+                                        "Memory deleted.",
                                         Toast.LENGTH_SHORT
                                     ).show()
-
-                                    dismiss()
                                 }
                             }
-
-                            show()
-                        }
+                            .show()
+                    }
                 }
-            }
 
-            val deleteButton = Button(this).apply {
-                text = "DELETE"
-                textSize = 10f
-
-                setOnClickListener {
-
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Delete this memory?")
-                        .setMessage(
-                            "Are you sure you want to delete this " +
-                            "saved memory?\n\n$memory"
-                        )
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("DELETE") { _, _ ->
-
-                            if (
-                                longTermMemories.getOrNull(memoryIndex) ==
-                                memory
-                            ) {
-
-                                longTermMemories.removeAt(memoryIndex)
-                                saveLongTermMemories()
-
-                                memoriesDialog.setTitle(
-                                    "SAVED MEMORIES " +
-                                    "(${longTermMemories.size})"
-                                )
-
-                                updateMemoryResults(
-                                    searchInput.text.toString()
-                                )
-
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "Memory deleted.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                        .show()
-                }
-            }
-
-            memoryRow.addView(
-                memoryText,
-                LinearLayout.LayoutParams(
-                    0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    1f
+                memoryRow.addView(
+                    memoryTextContainer,
+                    LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1f
+                    )
                 )
-            )
 
-            memoryRow.addView(editButton)
-            memoryRow.addView(deleteButton)
+                memoryRow.addView(editButton)
+                memoryRow.addView(deleteButton)
 
-            memoryList.addView(
-                memoryRow,
+                memoryList.addView(
+                    memoryRow,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        bottomMargin = dp(6)
+                    }
+                )
+            }
+        }
+
+        // EXPORT MEMORIES WITH THEIR ORIGINAL CREATION DATES
+
+        exportButton.setOnClickListener {
+            ensureMemoryDateAlignment()
+
+            if (longTermMemories.isEmpty()) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "There are no saved memories to export.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                val exportText = buildString {
+                    append("ABEB AW AI\n")
+                    append("SAVED MEMORIES BACKUP\n")
+                    append("Total memories: ${longTermMemories.size}\n\n")
+
+                    longTermMemories.forEachIndexed { index, memory ->
+                        append("${index + 1}. ")
+                        append(memory)
+                        append("\nCREATED_AT: ")
+                        append(longTermMemoryDates[index])
+                        append("\n\n")
+                    }
+                }
+
+                val shareIntent =
+                    android.content.Intent(
+                        android.content.Intent.ACTION_SEND
+                    ).apply {
+                        type = "text/plain"
+
+                        putExtra(
+                            android.content.Intent.EXTRA_SUBJECT,
+                            "ABEB AW AI Saved Memories"
+                        )
+
+                        putExtra(
+                            android.content.Intent.EXTRA_TEXT,
+                            exportText
+                        )
+                    }
+
+                startActivity(
+                    android.content.Intent.createChooser(
+                        shareIntent,
+                        "Share ABEB AW AI Saved Memories"
+                    )
+                )
+            }
+        }
+
+        // IMPORT AND RESTORE MEMORIES
+
+        importButton.setOnClickListener {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_OPEN_DOCUMENT
+            ).apply {
+                addCategory(
+                    android.content.Intent.CATEGORY_OPENABLE
+                )
+                type = "text/plain"
+            }
+
+            startActivityForResult(intent, 2001)
+        }
+
+        val contentLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+
+            addView(
+                searchInput,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1063,189 +1207,107 @@ val importButton = Button(this).apply {
                     bottomMargin = dp(6)
                 }
             )
-        }
-    }
 
-    exportButton.setOnClickListener {
-
-        if (longTermMemories.isEmpty()) {
-
-            Toast.makeText(
-                this@MainActivity,
-                "There are no saved memories to export.",
-                Toast.LENGTH_SHORT
-            ).show()
-
-        } else {
-
-            val exportText = buildString {
-
-                append("ABEB AW AI\n")
-                append("SAVED MEMORIES BACKUP\n")
-                append("Total memories: ${longTermMemories.size}\n\n")
-
-                longTermMemories.forEachIndexed { index, memory ->
-
-                    append("${index + 1}. ")
-                    append(memory)
-                    append("\n\n")
-                }
-            }
-
-            val shareIntent =
-                android.content.Intent(
-                    android.content.Intent.ACTION_SEND
+            addView(
+                exportButton,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-
-                    type = "text/plain"
-
-                    putExtra(
-                        android.content.Intent.EXTRA_SUBJECT,
-                        "ABEB AW AI Saved Memories"
-                    )
-
-                    putExtra(
-                        android.content.Intent.EXTRA_TEXT,
-                        exportText
-                    )
+                    bottomMargin = dp(8)
                 }
+            )
 
-            startActivity(
-                android.content.Intent.createChooser(
-                    shareIntent,
-                    "Share ABEB AW AI Saved Memories"
+            addView(
+                importButton,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+            )
+
+            addView(
+                scrollView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(300)
                 )
             )
         }
-    }
-importButton.setOnClickListener {
 
-    val intent = android.content.Intent(
-        android.content.Intent.ACTION_OPEN_DOCUMENT
-    ).apply {
-        addCategory(
-            android.content.Intent.CATEGORY_OPENABLE
-        )
-        type = "text/plain"
-    }
+        updateMemoryResults("")
 
-    startActivityForResult(intent, 2001)
-}
-    val contentLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(4), dp(4), dp(4), dp(4))
+        searchInput.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(
+                    text: CharSequence?,
+                    start: Int,
+                    count: Int,
+                    after: Int
+                ) = Unit
 
-        addView(
-            searchInput,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(6)
+                override fun onTextChanged(
+                    text: CharSequence?,
+                    start: Int,
+                    before: Int,
+                    count: Int
+                ) {
+                    updateMemoryResults(
+                        text?.toString().orEmpty()
+                    )
+                }
+
+                override fun afterTextChanged(
+                    editable: Editable?
+                ) = Unit
             }
         )
 
-        addView(
-            exportButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(8)
-            }
-        )
-addView(
-    importButton,
-    LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply {
-        bottomMargin = dp(8)
-    }
-)
-        addView(
-            scrollView,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(300)
-            )
-        )
-    }
+        memoriesDialog = AlertDialog.Builder(this@MainActivity)
+            .setTitle("SAVED MEMORIES (${longTermMemories.size})")
+            .setView(contentLayout)
+            .setNegativeButton("CLOSE", null)
+            .apply {
+                if (longTermMemories.isNotEmpty()) {
+                    setPositiveButton("CLEAR ALL") { _, _ ->
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Clear all memories?")
+                            .setMessage(
+                                "This permanently clears all saved memories " +
+                                "on this phone. Your chat history will remain."
+                            )
+                            .setNegativeButton("CANCEL", null)
+                            .setPositiveButton("CLEAR ALL") { _, _ ->
+                                longTermMemories.clear()
+                                longTermMemoryDates.clear()
+                                saveLongTermMemories()
 
-    updateMemoryResults("")
+                                memoriesDialog.setTitle("SAVED MEMORIES (0)")
+                                updateMemoryResults("")
 
-    searchInput.addTextChangedListener(
-        object : TextWatcher {
-
-            override fun beforeTextChanged(
-                text: CharSequence?,
-                start: Int,
-                count: Int,
-                after: Int
-            ) = Unit
-
-            override fun onTextChanged(
-                text: CharSequence?,
-                start: Int,
-                before: Int,
-                count: Int
-            ) {
-                updateMemoryResults(
-                    text?.toString().orEmpty()
-                )
-            }
-
-            override fun afterTextChanged(
-                editable: Editable?
-            ) = Unit
-        }
-    )
-
-    memoriesDialog = AlertDialog.Builder(this@MainActivity)
-        .setTitle("SAVED MEMORIES (${longTermMemories.size})")
-        .setView(contentLayout)
-        .setNegativeButton("CLOSE", null)
-        .apply {
-
-            if (longTermMemories.isNotEmpty()) {
-
-                setPositiveButton("CLEAR ALL") { _, _ ->
-
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Clear all memories?")
-                        .setMessage(
-                            "This permanently clears all saved memories " +
-                            "on this phone. Your chat history will remain."
-                        )
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("CLEAR ALL") { _, _ ->
-
-                            longTermMemories.clear()
-                            saveLongTermMemories()
-
-                            memoriesDialog.setTitle("SAVED MEMORIES (0)")
-                            updateMemoryResults("")
-
-                            Toast.makeText(
-                                this@MainActivity,
-                                "All saved memories cleared.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        .show()
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "All saved memories cleared.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            .show()
+                    }
                 }
             }
-        }
-        .create()
+            .create()
 
-    memoriesDialog.show()
+        memoriesDialog.show()
 
-    memoriesDialog.window?.setLayout(
-        (resources.displayMetrics.widthPixels * 0.90).toInt(),
-        ViewGroup.LayoutParams.WRAP_CONTENT
-    )
-}
+        memoriesDialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    }
 
+    // LOCAL CHAT EXCHANGE
 
     private fun addLocalExchange(
         userMessage: String,
@@ -1266,12 +1328,12 @@ addView(
     // EXPLICIT MEMORY COMMANDS
 
     private fun handleMemoryCommand(message: String): Boolean {
-
         val command = message.trim()
         val lower = command.lowercase()
 
         if (lower == "forget all memories") {
             longTermMemories.clear()
+            longTermMemoryDates.clear()
             saveLongTermMemories()
 
             addLocalExchange(
@@ -1304,11 +1366,16 @@ addView(
                 return true
             }
 
+            ensureMemoryDateAlignment()
+
             if (longTermMemories.size >= 30) {
                 longTermMemories.removeAt(0)
+                longTermMemoryDates.removeAt(0)
             }
 
             longTermMemories.add(memory)
+            longTermMemoryDates.add(System.currentTimeMillis())
+
             saveLongTermMemories()
 
             addLocalExchange(
@@ -1330,8 +1397,21 @@ addView(
                 return true
             }
 
-            val removed = longTermMemories.removeAll {
-                it.contains(search, ignoreCase = true)
+            ensureMemoryDateAlignment()
+
+            var removed = false
+
+            for (index in longTermMemories.lastIndex downTo 0) {
+                if (
+                    longTermMemories[index].contains(
+                        search,
+                        ignoreCase = true
+                    )
+                ) {
+                    longTermMemories.removeAt(index)
+                    longTermMemoryDates.removeAt(index)
+                    removed = true
+                }
             }
 
             saveLongTermMemories()
@@ -1377,7 +1457,6 @@ addView(
         }
 
         chatHistory.forEach { (speaker, message) ->
-
             val isUser = speaker == "YOU"
 
             val bubble = TextView(this).apply {
@@ -1602,9 +1681,7 @@ addView(
                 }
 
             } catch (error: Exception) {
-
                 runOnUiThread {
-
                     if (
                         chatHistory.isNotEmpty() &&
                         chatHistory.last() == ("YOU" to message)
@@ -1631,155 +1708,150 @@ addView(
             }
         }
     }
-// AI-POWERED TASK REVIEW
 
-private fun reviewTaskWithAI(task: String) {
+    // AI-POWERED TASK REVIEW
 
-    reviewedTask = ""
-    approveButton.isEnabled = false
-    reviewButton.isEnabled = false
-    reviewButton.text = "REVIEWING..."
-    thinkingText.text = "ABEB AW AI is reviewing your task..."
-    thinkingText.visibility = View.VISIBLE
+    private fun reviewTaskWithAI(task: String) {
+        reviewedTask = ""
+        approveButton.isEnabled = false
+        reviewButton.isEnabled = false
+        reviewButton.text = "REVIEWING..."
+        thinkingText.text = "ABEB AW AI is reviewing your task..."
+        thinkingText.visibility = View.VISIBLE
 
-    preview.text =
-        "Please wait...\n\nABEB AW AI is preparing your task plan."
+        preview.text =
+            "Please wait...\n\nABEB AW AI is preparing your task plan."
 
-    
-    val prompt =
-        "You are ABEB AW AI, a precise and safety-focused assistant.\n\n" +
-        "Review this user request: " + task + "\n\n" +
-        "Follow these formatting rules strictly:\n" +
-        "1. Use exactly these four headings, each only once:\n" +
-        "REQUEST SUMMARY\n" +
-        "PROPOSED PLAN\n" +
-        "RISKS AND PERMISSIONS\n" +
-        "APPROVAL STATUS\n" +
-        "2. Put the answer for each heading on the next line.\n" +
-        "3. Never repeat a heading or add extra headings.\n" +
-        "4. Use plain text only. No Markdown, asterisks, greetings, " +
-        "introductions, or divider lines.\n" +
-        "5. Keep the entire review under 100 words.\n\n" +
-        "For simple questions, explain that the answer can be given " +
-        "directly in chat without phone actions or special permissions.\n" +
-        "For device tasks, describe only essential proposed steps " +
-        "and identify realistic risks and required permissions.\n" +
-        "Flag deletion, reset, security, account, payment, transfer, " +
-        "and settings changes for extra confirmation.\n\n" +
-        "Never claim to have performed an action. Approval is not " +
-        "execution. The user remains in control. This is a proposal only."
+        val prompt =
+            "You are ABEB AW AI, a precise and safety-focused assistant.\n\n" +
+            "Review this user request: " + task + "\n\n" +
+            "Follow these formatting rules strictly:\n" +
+            "1. Use exactly these four headings, each only once:\n" +
+            "REQUEST SUMMARY\n" +
+            "PROPOSED PLAN\n" +
+            "RISKS AND PERMISSIONS\n" +
+            "APPROVAL STATUS\n" +
+            "2. Put the answer for each heading on the next line.\n" +
+            "3. Never repeat a heading or add extra headings.\n" +
+            "4. Use plain text only. No Markdown, asterisks, greetings, " +
+            "introductions, or divider lines.\n" +
+            "5. Keep the entire review under 100 words.\n\n" +
+            "For simple questions, explain that the answer can be given " +
+            "directly in chat without phone actions or special permissions.\n" +
+            "For device tasks, describe only essential proposed steps " +
+            "and identify realistic risks and required permissions.\n" +
+            "Flag deletion, reset, security, account, payment, transfer, " +
+            "and settings changes for extra confirmation.\n\n" +
+            "Never claim to have performed an action. Approval is not " +
+            "execution. The user remains in control. This is a proposal only."
 
-    executor.execute {
+        executor.execute {
+            try {
+                val connection =
+                    URL(workerUrl).openConnection() as HttpURLConnection
 
-        try {
-            val connection =
-                URL(workerUrl).openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 20000
+                connection.readTimeout = 120000
+                connection.doOutput = true
 
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 20000
-            connection.readTimeout = 120000
-            connection.doOutput = true
-
-            connection.setRequestProperty(
-                "Content-Type",
-                "application/json; charset=UTF-8"
-            )
-
-            val requestBody = JSONObject().apply {
-                put("message", prompt)
-            }
-
-            connection.outputStream
-                .bufferedWriter(Charsets.UTF_8)
-                .use {
-                    it.write(requestBody.toString())
-                }
-
-            val status = connection.responseCode
-
-            val responseStream =
-                if (status in 200..299) {
-                    connection.inputStream
-                } else {
-                    connection.errorStream
-                } ?: throw Exception(
-                    "AI server returned HTTP $status."
+                connection.setRequestProperty(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
                 )
 
-            val responseText =
-                responseStream.bufferedReader().use {
-                    it.readText()
+                val requestBody = JSONObject().apply {
+                    put("message", prompt)
                 }
 
-            connection.disconnect()
+                connection.outputStream
+                    .bufferedWriter(Charsets.UTF_8)
+                    .use {
+                        it.write(requestBody.toString())
+                    }
 
-            val responseJson = JSONObject(responseText)
+                val status = connection.responseCode
 
-            if (status !in 200..299) {
-                throw Exception(
-                    responseJson.optString(
-                        "error",
-                        "AI server error: HTTP $status"
+                val responseStream =
+                    if (status in 200..299) {
+                        connection.inputStream
+                    } else {
+                        connection.errorStream
+                    } ?: throw Exception(
+                        "AI server returned HTTP $status."
                     )
-                )
-            }
 
-            val plan = responseJson.optString("reply", "")
+                val responseText =
+                    responseStream.bufferedReader().use {
+                        it.readText()
+                    }
 
-            if (plan.isBlank()) {
-                throw Exception(
-                    "The AI returned an empty task plan."
-                )
-            }
+                connection.disconnect()
 
-            runOnUiThread {
+                val responseJson = JSONObject(responseText)
 
-                reviewedTask = task
-                recordTaskHistory("REVIEWED", task)
+                if (status !in 200..299) {
+                    throw Exception(
+                        responseJson.optString(
+                            "error",
+                            "AI server error: HTTP $status"
+                        )
+                    )
+                }
 
-                preview.text =
-                    "AI TASK REVIEW\n\n" +
-                    "YOUR REQUEST:\n$task\n\n" +
-                    "PROPOSED PLAN:\n\n$plan\n\n" +
-                    "IMPORTANT:\n" +
-                    "This is a proposed plan only. " +
-                    "No phone action has been performed."
+                val plan = responseJson.optString("reply", "")
 
-                approveButton.isEnabled = true
-                thinkingText.visibility = View.GONE
-                reviewButton.isEnabled = true
-                reviewButton.text = "REVIEW TASK"
+                if (plan.isBlank()) {
+                    throw Exception(
+                        "The AI returned an empty task plan."
+                    )
+                }
 
-                Toast.makeText(
-                    this@MainActivity,
-                    "Task review completed. Check the plan.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+                runOnUiThread {
+                    reviewedTask = task
+                    recordTaskHistory("REVIEWED", task)
 
-        } catch (error: Exception) {
+                    preview.text =
+                        "AI TASK REVIEW\n\n" +
+                        "YOUR REQUEST:\n$task\n\n" +
+                        "PROPOSED PLAN:\n\n$plan\n\n" +
+                        "IMPORTANT:\n" +
+                        "This is a proposed plan only. " +
+                        "No phone action has been performed."
 
-            runOnUiThread {
+                    approveButton.isEnabled = true
+                    thinkingText.visibility = View.GONE
+                    reviewButton.isEnabled = true
+                    reviewButton.text = "REVIEW TASK"
 
-                reviewedTask = ""
-                approveButton.isEnabled = false
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Task review completed. Check the plan.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
 
-                preview.text =
-                    "Task review could not be completed.\n\n" +
-                    "Please check your internet connection " +
-                    "and try again.\n\n" +
-                    (error.message ?: error.javaClass.simpleName)
+            } catch (error: Exception) {
+                runOnUiThread {
+                    reviewedTask = ""
+                    approveButton.isEnabled = false
 
-                thinkingText.visibility = View.GONE
-                reviewButton.isEnabled = true
-                reviewButton.text = "REVIEW TASK"
+                    preview.text =
+                        "Task review could not be completed.\n\n" +
+                        "Please check your internet connection " +
+                        "and try again.\n\n" +
+                        (error.message ?: error.javaClass.simpleName)
+
+                    thinkingText.visibility = View.GONE
+                    reviewButton.isEnabled = true
+                    reviewButton.text = "REVIEW TASK"
+                }
             }
         }
     }
-}
-
 
     // TASK APPROVAL DEMONSTRATION
+
     private fun isSensitiveTask(task: String): Boolean {
         val words = listOf(
             "delete",
@@ -1811,7 +1883,6 @@ private fun reviewTaskWithAI(task: String) {
             )
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("APPROVE") { _, _ ->
-
                 if (isSensitiveTask(reviewedTask)) {
                     confirmSensitiveTask()
                 } else {
@@ -1838,6 +1909,7 @@ private fun reviewTaskWithAI(task: String) {
 
     private fun recordDemoApproval() {
         recordTaskHistory("APPROVED (DEMO)", reviewedTask)
+
         preview.text =
             "Demo approval recorded.\n\nNo phone action was performed."
 
@@ -1849,111 +1921,176 @@ private fun reviewTaskWithAI(task: String) {
             Toast.LENGTH_LONG
         ).show()
     }
-override fun onActivityResult(
-    requestCode: Int,
-    resultCode: Int,
-    data: android.content.Intent?
-) {
-    super.onActivityResult(requestCode, resultCode, data)
 
-    if (requestCode != 2001 ||
-        resultCode != Activity.RESULT_OK
-    ) return
+    // MEMORY BACKUP IMPORT AND RESTORE
 
-    val uri = data?.data ?: return
-
-    try {
-        val backupText = contentResolver
-            .openInputStream(uri)
-            ?.bufferedReader()
-            ?.use { it.readText() }
-            ?: throw Exception("Could not read backup file.")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: android.content.Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
 
         if (
-            !backupText.contains("ABEB AW AI") ||
-            !backupText.contains("SAVED MEMORIES BACKUP")
-        ) {
-            throw Exception("This is not a valid ABEB AW AI memory backup.")
-        }
+            requestCode != 2001 ||
+            resultCode != Activity.RESULT_OK
+        ) return
 
-        val parts = Regex("(?m)^\\d+\\. ")
-            .split(backupText)
+        val uri = data?.data ?: return
 
-        val importedMemories = parts
-            .drop(1)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+        try {
+            val backupText = contentResolver
+                .openInputStream(uri)
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                ?: throw Exception("Could not read backup file.")
 
-        if (importedMemories.isEmpty()) {
-            throw Exception("No memories were found in this backup.")
-        }
+            if (
+                !backupText.contains("ABEB AW AI") ||
+                !backupText.contains("SAVED MEMORIES BACKUP")
+            ) {
+                throw Exception(
+                    "This is not a valid ABEB AW AI memory backup."
+                )
+            }
 
-        val newMemories = importedMemories
-            .distinctBy { it.lowercase() }
-            .filter { imported ->
+            val parts = Regex("(?m)^\\d+\\. ")
+                .split(backupText)
+
+            val importedMemories = parts
+                .drop(1)
+                .mapNotNull { block ->
+                    val trimmedBlock = block.trim()
+
+                    if (trimmedBlock.isEmpty()) {
+                        return@mapNotNull null
+                    }
+
+                    val dateMatch = Regex(
+                        "(?m)^CREATED_AT:\\s*(\\d+)\\s*$"
+                    ).find(trimmedBlock)
+
+                    val timestamp = dateMatch
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.toLongOrNull() ?: 0L
+
+                    val memoryText = trimmedBlock
+                        .replace(
+                            Regex(
+                                "(?m)^CREATED_AT:\\s*\\d+\\s*$"
+                            ),
+                            ""
+                        )
+                        .trim()
+
+                    if (memoryText.isEmpty()) {
+                        null
+                    } else {
+                        MemoryBackupEntry(
+                            memoryText,
+                            timestamp
+                        )
+                    }
+                }
+
+            if (importedMemories.isEmpty()) {
+                throw Exception(
+                    "No memories were found in this backup."
+                )
+            }
+
+            val distinctImported = importedMemories.distinctBy {
+                it.text.lowercase()
+            }
+
+            val newMemories = distinctImported.filter { imported ->
                 longTermMemories.none {
-                    it.equals(imported, ignoreCase = true)
+                    it.equals(
+                        imported.text,
+                        ignoreCase = true
+                    )
                 }
             }
 
-        val availableSlots = (30 - longTermMemories.size)
-            .coerceAtLeast(0)
+            val availableSlots =
+                (30 - longTermMemories.size).coerceAtLeast(0)
 
-        val memoriesToRestore = newMemories
-            .take(availableSlots)
+            val memoriesToRestore = newMemories
+                .take(availableSlots)
 
-        val preview = buildString {
-            append("Memories found: ${importedMemories.size}\n")
-            append("New memories: ${newMemories.size}\n")
-            append("Already saved: ${importedMemories.size - newMemories.size}\n")
-            append("Can restore now: ${memoriesToRestore.size}\n\n")
-            append("Existing memories will not be deleted.\n")
-            append("Maximum storage: 30 memories.\n\n")
-            append("Preview:\n")
+            val restorePreview = buildString {
+                append("Memories found: ${importedMemories.size}\n")
+                append("New memories: ${newMemories.size}\n")
+                append(
+                    "Already saved: " +
+                    "${importedMemories.size - newMemories.size}\n"
+                )
+                append(
+                    "Can restore now: ${memoriesToRestore.size}\n\n"
+                )
+                append("Existing memories will not be deleted.\n")
+                append("Maximum storage: 30 memories.\n")
+                append(
+                    "Older backups without dates will show " +
+                    "'Date unknown'.\n\n"
+                )
+                append("Preview:\n")
 
-            memoriesToRestore.take(5).forEachIndexed { index, memory ->
-                append("\n${index + 1}. $memory")
+                memoriesToRestore.take(5).forEachIndexed {
+                    index, entry ->
+                    append("\n${index + 1}. ${entry.text}")
+                    append(
+                        "\nCreated: ${formatMemoryDate(entry.timestamp)}"
+                    )
+                }
+
+                if (memoriesToRestore.size > 5) {
+                    append(
+                        "\n\nAnd ${memoriesToRestore.size - 5} more..."
+                    )
+                }
             }
 
-            if (memoriesToRestore.size > 5) {
-                append("\n\nAnd ${memoriesToRestore.size - 5} more...")
-            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("RESTORE MEMORY BACKUP")
+                .setMessage(restorePreview)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("RESTORE") { _, _ ->
+                    if (memoriesToRestore.isNotEmpty()) {
+                        ensureMemoryDateAlignment()
+
+                        memoriesToRestore.forEach { entry ->
+                            longTermMemories.add(entry.text)
+                            longTermMemoryDates.add(entry.timestamp)
+                        }
+
+                        saveLongTermMemories()
+
+                        Toast.makeText(
+                            this@MainActivity,
+                            "${memoriesToRestore.size} memories restored.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "No new memories to restore.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                .show()
+
+        } catch (error: Exception) {
+            Toast.makeText(
+                this@MainActivity,
+                "Import failed: ${error.message}",
+                Toast.LENGTH_LONG
+            ).show()
         }
-
-        AlertDialog.Builder(this@MainActivity)
-            .setTitle("RESTORE MEMORY BACKUP")
-            .setMessage(preview)
-            .setNegativeButton("CANCEL", null)
-            .setPositiveButton("RESTORE") { _, _ ->
-
-                if (memoriesToRestore.isNotEmpty()) {
-                    longTermMemories.addAll(memoriesToRestore)
-                    saveLongTermMemories()
-
-                    Toast.makeText(
-                        this@MainActivity,
-                        "${memoriesToRestore.size} memories restored.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "No new memories to restore.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            .show()
-
-    } catch (e: Exception) {
-
-        Toast.makeText(
-            this@MainActivity,
-            "Import failed: ${e.message}",
-            Toast.LENGTH_LONG
-        ).show()
     }
-}
+
     override fun onDestroy() {
         executor.shutdownNow()
         super.onDestroy()
