@@ -1419,7 +1419,18 @@ memoryList.addView(capacityText)
             }
 
             ensureMemoryDateAlignment()
+val alreadySaved = longTermMemories.any {
+    it.trim().equals(memory.trim(), ignoreCase = true)
+}
 
+if (alreadySaved) {
+    addLocalExchange(
+        message,
+        "This memory is already saved. No duplicate was added."
+    )
+
+    return true
+}
             if (longTermMemories.size >= 30) {
                 longTermMemories.removeAt(0)
                 longTermMemoryDates.removeAt(0)
