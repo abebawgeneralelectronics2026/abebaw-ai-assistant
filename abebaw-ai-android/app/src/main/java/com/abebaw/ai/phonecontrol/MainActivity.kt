@@ -1450,9 +1450,15 @@ if (alreadySaved) {
     return true
 }
             if (longTermMemories.size >= 30) {
-                longTermMemories.removeAt(0)
-                longTermMemoryDates.removeAt(0)
-            }
+    addLocalExchange(
+        message,
+        "Your saved memory storage is full (30/30).\n\n" +
+            "No existing memories were deleted. " +
+            "Please delete a memory manually before saving a new one."
+    )
+
+    return true
+}
 
             longTermMemories.add(memory)
             longTermMemoryDates.add(System.currentTimeMillis())
