@@ -206,7 +206,7 @@ class MainActivity : Activity() {
         taskInput = EditText(this).apply {
             hint = "Write your message..."
             setHintTextColor(Color.LTGRAY)
-            setTextColor(Color.BLACK)
+            setTextColor(Color.WHITE)
             textSize = 16f
             minLines = 2
             maxLines = 5
@@ -1385,16 +1385,36 @@ memoryList.addView(capacityText)
         val lower = command.lowercase()
 
         if (lower == "forget all memories") {
-            longTermMemories.clear()
-            longTermMemoryDates.clear()
-            saveLongTermMemories()
-
-            addLocalExchange(
-                message,
-                "All saved long-term memories have been cleared. " +
-                "Your chat history remains."
-            )
-
+            AlertDialog.Builder(this)
+                .setTitle("Delete all saved memories?")
+                .setMessage(
+                    "This will permanently delete all ${longTermMemories.size} " +
+                    "saved memories from this phone. Your chat history will remain. " +
+                    "This cannot be undone."
+                )
+                .setNegativeButton("CANCEL") { _, _ ->
+                    addLocalExchange(
+                        message,
+                        "Cancelled. No saved memories were deleted."
+                    )
+                }
+                .setPositiveButton("DELETE ALL MEMORIES") { _, _ ->
+                    longTermMemories.clear()
+                    longTermMemoryDates.clear()
+                    saveLongTermMemories()
+                    addLocalExchange(
+                        message,
+                        "All saved long-term memories have been cleared. " +
+                            "Your chat history remains."
+                    )
+                }
+                .setOnCancelListener {
+                    addLocalExchange(
+                        message,
+                        "Cancelled. No saved memories were deleted."
+                    )
+                }
+                .show()
             return true
         }
 
@@ -1422,27 +1442,25 @@ memoryList.addView(capacityText)
                 )
                 return true
             }
-            if (longTermMemories.size >= 30) {
-    addLocalExchange(
-        message,
-        "Your saved memory storage is full (30/30).\n\n" +
-            "No existing memories were deleted. " +
-            "Please delete a memory manually before saving a new one."
-    )
 
-    return true
-}
+            if (longTermMemories.size >= 30) {
+                addLocalExchange(
+                    message,
+                    "Your saved memory storage is full (30/30).\n\n" +
+                        "No existing memories were deleted. " +
+                        "Please delete a memory manually before saving a new one."
+                )
+                return true
+            }
 
             longTermMemories.add(memory)
             longTermMemoryDates.add(System.currentTimeMillis())
-
             saveLongTermMemories()
 
             addLocalExchange(
                 message,
                 "Saved to long-term memory on this phone:\n\n$memory"
             )
-
             return true
         }
 
@@ -1458,32 +1476,49 @@ memoryList.addView(capacityText)
             }
 
             ensureMemoryDateAlignment()
+            val matchingIndexes = longTermMemories.indices.filter { index ->
+                longTermMemories[index].contains(search, ignoreCase = true)
+            }
 
-            var removed = false
+            if (matchingIndexes.isEmpty()) {
+                addLocalExchange(
+                    message,
+                    "I couldn't find a saved memory matching that text."
+                )
+                return true
+            }
 
-            for (index in longTermMemories.lastIndex downTo 0) {
-                if (
-                    longTermMemories[index].contains(
-                        search,
-                        ignoreCase = true
+            AlertDialog.Builder(this)
+                .setTitle("Confirm memory deletion")
+                .setMessage(
+                    "I found ${matchingIndexes.size} matching saved " +
+                        "memory item(s). Delete them? This cannot be undone."
+                )
+                .setNegativeButton("CANCEL") { _, _ ->
+                    addLocalExchange(
+                        message,
+                        "Cancelled. No matching memories were deleted."
                     )
-                ) {
-                    longTermMemories.removeAt(index)
-                    longTermMemoryDates.removeAt(index)
-                    removed = true
                 }
-            }
-
-            saveLongTermMemories()
-
-            val reply = if (removed) {
-                "The matching saved memory has been removed."
-            } else {
-                "I couldn't find a saved memory matching that text."
-            }
-
-            addLocalExchange(message, reply)
-
+                .setPositiveButton("DELETE MATCHING") { _, _ ->
+                    matchingIndexes.sortedDescending().forEach { index ->
+                        longTermMemories.removeAt(index)
+                        longTermMemoryDates.removeAt(index)
+                    }
+                    saveLongTermMemories()
+                    addLocalExchange(
+                        message,
+                        "${matchingIndexes.size} matching saved memory item(s) " +
+                            "have been removed."
+                    )
+                }
+                .setOnCancelListener {
+                    addLocalExchange(
+                        message,
+                        "Cancelled. No matching memories were deleted."
+                    )
+                }
+                .show()
             return true
         }
 
