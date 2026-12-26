@@ -1197,11 +1197,9 @@ memoryList.addView(capacityText)
             updateMemoryResults(query)
         }
 
-        // EXPORT MEMORIES WITH THEIR ORIGINAL CREATION DATES
+        // CREATE A REAL BACKUP FILE USING ANDROID'S SAVE SCREEN
 
         exportButton.setOnClickListener {
-            ensureMemoryDateAlignment()
-
             if (longTermMemories.isEmpty()) {
                 Toast.makeText(
                     this@MainActivity,
@@ -1209,49 +1207,20 @@ memoryList.addView(capacityText)
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
-                val backupCreatedAt = System.currentTimeMillis()
-
-                val exportText = buildString {
-                    append("ABEB AW AI\\n")
-                    append("SAVED MEMORIES BACKUP\\n")
-                    append("BACKUP_VERSION: 2\\n")
-                    append("BACKUP_CREATED_AT: ")
-                    append(backupCreatedAt)
-                    append("\\n")
-                    append("Total memories: ${longTermMemories.size}\\n\\n")
-
-                    longTermMemories.forEachIndexed { index, memory ->
-                        append("${index + 1}. ")
-                        append(memory)
-                        append("\\nCREATED_AT: ")
-                        append(longTermMemoryDates[index])
-                        append("\\n\\n")
-                    }
+                val createFileIntent = android.content.Intent(
+                    android.content.Intent.ACTION_CREATE_DOCUMENT
+                ).apply {
+                    addCategory(
+                        android.content.Intent.CATEGORY_OPENABLE
+                    )
+                    type = "text/plain"
+                    putExtra(
+                        android.content.Intent.EXTRA_TITLE,
+                        "ABEB_AW_AI_Saved_Memories.txt"
+                    )
                 }
 
-                val shareIntent =
-                    android.content.Intent(
-                        android.content.Intent.ACTION_SEND
-                    ).apply {
-                        type = "text/plain"
-
-                        putExtra(
-                            android.content.Intent.EXTRA_SUBJECT,
-                            "ABEB AW AI Saved Memories"
-                        )
-
-                        putExtra(
-                            android.content.Intent.EXTRA_TEXT,
-                            exportText
-                        )
-                    }
-
-                startActivity(
-                    android.content.Intent.createChooser(
-                        shareIntent,
-                        "Share ABEB AW AI Saved Memories"
-                    )
-                )
+                startActivityForResult(createFileIntent, 2002)
             }
         }
 
@@ -2013,6 +1982,32 @@ memoryList.addView(capacityText)
         ).show()
     }
 
+    // BUILD A COMPLETE MEMORY BACKUP FILE
+
+    private fun buildMemoryBackupText(): String {
+        ensureMemoryDateAlignment()
+
+        val backupCreatedAt = System.currentTimeMillis()
+
+        return buildString {
+            append("ABEB AW AI\n")
+            append("SAVED MEMORIES BACKUP\n")
+            append("BACKUP_VERSION: 2\n")
+            append("BACKUP_CREATED_AT: ")
+            append(backupCreatedAt)
+            append("\n")
+            append("Total memories: ${longTermMemories.size}\n\n")
+
+            longTermMemories.forEachIndexed { index, memory ->
+                append("${index + 1}. ")
+                append(memory)
+                append("\nCREATED_AT: ")
+                append(longTermMemoryDates[index])
+                append("\n\n")
+            }
+        }
+    }
+
     // MEMORY BACKUP IMPORT AND RESTORE
 
     override fun onActivityResult(
@@ -2021,6 +2016,37 @@ memoryList.addView(capacityText)
         data: android.content.Intent?
     ) {
         super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 2002) {
+            if (resultCode != Activity.RESULT_OK) {
+                return
+            }
+
+            val backupUri = data?.data ?: return
+
+            try {
+                val output = contentResolver.openOutputStream(backupUri)
+                    ?: throw Exception("Could not open the selected file.")
+
+                output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write(buildMemoryBackupText())
+                }
+
+                Toast.makeText(
+                    this,
+                    "Memory backup saved successfully.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (error: Exception) {
+                Toast.makeText(
+                    this,
+                    "Backup could not be saved: ${error.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            return
+        }
 
         if (
             requestCode != 2001 ||
