@@ -10,6 +10,10 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +28,9 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 class MainActivity : Activity() {
 
@@ -37,6 +44,15 @@ class MainActivity : Activity() {
     private lateinit var reviewButton: Button
 
     private var reviewedTask = ""
+    private var selectedLanguage = "English"
+    private var textToSpeech: TextToSpeech? = null
+    private var textToSpeechReady = false
+    private var speechLanguageTag = "en-US"
+
+    private val supportedLanguages = arrayOf(
+        "English", "Amharic", "Afaan Oromo", "Arabic",
+        "French", "Swahili", "Hindi", "Spanish", "Chinese"
+    )
 
     private val taskApprovalHistory = mutableListOf<String>()
     private val chatHistory = mutableListOf<Pair<String, String>>()
@@ -109,10 +125,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        selectedLanguage = preferences.getString("selected_language", "English") ?: "English"
+        initializeTextToSpeech()
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(20), dp(18), dp(20))
             setBackgroundColor(backgroundColor)
+            layoutDirection = if (selectedLanguage == "Arabic") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
 
         val pageScroll = ScrollView(this)
@@ -156,7 +176,7 @@ class MainActivity : Activity() {
         )
 
         root.addView(
-            addText("CHAT", 23f, gold).apply {
+            addText(uiText("chat"), 23f, gold).apply {
                 typeface = Typeface.DEFAULT_BOLD
             }
         )
@@ -204,7 +224,7 @@ class MainActivity : Activity() {
         root.addView(thinkingText)
 
         taskInput = EditText(this).apply {
-            hint = "Write your message..."
+            hint = uiText("input")
             setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             textSize = 16f
@@ -229,7 +249,7 @@ class MainActivity : Activity() {
         )
 
         askButton = Button(this).apply {
-            text = "SEND MESSAGE"
+            text = uiText("send")
             setOnClickListener {
                 sendMessage()
             }
@@ -266,7 +286,7 @@ class MainActivity : Activity() {
         root.addView(clearChatButton)
 
         val memoryButton = Button(this).apply {
-            text = "VIEW / CLEAR SAVED MEMORIES"
+            text = uiText("memory")
 
             setOnClickListener {
                 showSavedMemories()
@@ -275,7 +295,61 @@ class MainActivity : Activity() {
 
         root.addView(memoryButton)
 
-        root.addView(addText("TASK APPROVAL", 21f, gold))
+        root.addView(addText(uiText("language"), 20f, gold).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+
+        val languageButton = Button(this).apply {
+            text = "LANGUAGE: $selectedLanguage"
+            setOnClickListener { showLanguagePicker(this) }
+        }
+        root.addView(languageButton)
+
+        val voiceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val speakInputButton = Button(this).apply {
+            text = "SPEAK MESSAGE"
+            setOnClickListener { startSpeechInput() }
+        }
+        val stopVoiceButton = Button(this).apply {
+            text = "STOP VOICE"
+            setOnClickListener { textToSpeech?.stop() }
+        }
+        voiceRow.addView(speakInputButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        voiceRow.addView(stopVoiceButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(voiceRow)
+        val voiceSettingsButton = Button(this).apply {
+            text = "ANDROID VOICE SETTINGS"
+            setOnClickListener { launchSystemIntent(Intent("com.android.settings.TTS_SETTINGS")) }
+        }
+        root.addView(voiceSettingsButton)
+
+        root.addView(addText("SAFE PHONE ASSISTANCE", 20f, gold).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        root.addView(addText(
+            "These tools open Android apps or prepare actions for you. " +
+            "You always complete calls and messages yourself. No hidden phone control.",
+            12f, white
+        ))
+        val phoneToolsButton = Button(this).apply {
+            text = "OPEN PHONE ASSISTANCE TOOLS"
+            setOnClickListener { showPhoneAssistanceTools() }
+        }
+        root.addView(phoneToolsButton)
+
+        root.addView(addText("OFFLINE TOOLS", 20f, gold).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        root.addView(addText(
+            "Basic local help works without internet: date, time, and simple calculations. " +
+            "AI chat and cloud voice services need an internet connection.",
+            12f, white
+        ))
+
+        root.addView(addText(uiText("approval"), 21f, gold))
 
         preview = addText(
             "Your reviewed task plan will appear here.",
@@ -301,7 +375,7 @@ class MainActivity : Activity() {
         )
 
         reviewButton = Button(this).apply {
-            text = "REVIEW TASK"
+            text = uiText("review")
 
             setOnClickListener {
                 val task = taskInput.text.toString().trim()
@@ -321,7 +395,7 @@ class MainActivity : Activity() {
         root.addView(reviewButton)
 
         val historyButton = Button(this).apply {
-            text = "VIEW TASK HISTORY"
+            text = uiText("history")
 
             setOnClickListener {
                 showTaskApprovalHistory()
@@ -331,7 +405,7 @@ class MainActivity : Activity() {
         root.addView(historyButton)
 
         approveButton = Button(this).apply {
-            text = "APPROVE DEMO"
+            text = uiText("approve")
             isEnabled = false
 
             setOnClickListener {
@@ -344,7 +418,7 @@ class MainActivity : Activity() {
         root.addView(approveButton)
 
         val cancelButton = Button(this).apply {
-            text = "CANCEL"
+            text = uiText("cancel")
 
             setOnClickListener {
                 if (reviewedTask.isNotEmpty()) {
@@ -1626,6 +1700,14 @@ memoryList.addView(capacityText)
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     )
                 )
+                if (!isUser) {
+                    val speakerButton = Button(this@MainActivity).apply {
+                        text = "🔊 SPEAK"
+                        textSize = 11f
+                        setOnClickListener { speakText(message) }
+                    }
+                    addView(speakerButton)
+                }
             }
 
             chatMessages.addView(
@@ -1644,6 +1726,265 @@ memoryList.addView(capacityText)
         }
     }
 
+    // LANGUAGE, SPEECH, SAFE PHONE TOOLS, AND OFFLINE HELP
+
+    private fun uiText(key: String): String {
+        val translations = mapOf(
+            "English" to mapOf("language" to "LANGUAGE & VOICE", "chat" to "CHAT", "send" to "SEND MESSAGE", "memory" to "VIEW / CLEAR SAVED MEMORIES", "approval" to "TASK APPROVAL", "review" to "REVIEW TASK", "history" to "VIEW TASK HISTORY", "approve" to "APPROVE DEMO", "cancel" to "CANCEL", "input" to "Write your message..."),
+            "Amharic" to mapOf("language" to "ቋንቋ እና ድምፅ", "chat" to "ውይይት", "send" to "መልዕክት ላክ", "memory" to "የተቀመጡ ትውስታዎች", "approval" to "የተግባር ፈቃድ", "review" to "ተግባሩን ገምግም", "history" to "የተግባር ታሪክ", "approve" to "ማሳያ ፍቀድ", "cancel" to "ሰርዝ", "input" to "መልዕክትዎን ይጻፉ..."),
+            "Afaan Oromo" to mapOf("language" to "AFAAN FI SAGALEE", "chat" to "HAASAWA", "send" to "ERGA ERGI", "memory" to "YAADANNOO KEE", "approval" to "EYYAMA HOJII", "review" to "HOJII ILAALI", "history" to "SEENAA HOJII", "approve" to "EYYAMI", "cancel" to "DHIISI", "input" to "Ergaa kee barreessi..."),
+            "Arabic" to mapOf("language" to "اللغة والصوت", "chat" to "المحادثة", "send" to "إرسال الرسالة", "memory" to "الذكريات المحفوظة", "approval" to "موافقة المهمة", "review" to "مراجعة المهمة", "history" to "سجل المهام", "approve" to "موافقة تجريبية", "cancel" to "إلغاء", "input" to "اكتب رسالتك..."),
+            "French" to mapOf("language" to "LANGUE ET VOIX", "chat" to "DISCUSSION", "send" to "ENVOYER", "memory" to "MÉMOIRES ENREGISTRÉS", "approval" to "APPROBATION DE TÂCHE", "review" to "VÉRIFIER LA TÂCHE", "history" to "HISTORIQUE", "approve" to "APPROUVER LA DÉMO", "cancel" to "ANNULER", "input" to "Écrivez votre message..."),
+            "Swahili" to mapOf("language" to "LUGHA NA SAUTI", "chat" to "MAZUNGUMZO", "send" to "TUMA UJUMBE", "memory" to "KUMBUKUMBU ZILIZOHIFADHIWA", "approval" to "IDHINI YA KAZI", "review" to "KAGUA KAZI", "history" to "HISTORIA YA KAZI", "approve" to "IDHINISHA DEMO", "cancel" to "GHAIRI", "input" to "Andika ujumbe wako..."),
+            "Hindi" to mapOf("language" to "भाषा और आवाज़", "chat" to "चैट", "send" to "संदेश भेजें", "memory" to "सहेजी गई यादें", "approval" to "कार्य अनुमति", "review" to "कार्य की समीक्षा", "history" to "कार्य इतिहास", "approve" to "डेमो स्वीकृत करें", "cancel" to "रद्द करें", "input" to "अपना संदेश लिखें..."),
+            "Spanish" to mapOf("language" to "IDIOMA Y VOZ", "chat" to "CHAT", "send" to "ENVIAR MENSAJE", "memory" to "MEMORIAS GUARDADAS", "approval" to "APROBACIÓN DE TAREA", "review" to "REVISAR TAREA", "history" to "HISTORIAL DE TAREAS", "approve" to "APROBAR DEMO", "cancel" to "CANCELAR", "input" to "Escribe tu mensaje..."),
+            "Chinese" to mapOf("language" to "语言和语音", "chat" to "聊天", "send" to "发送消息", "memory" to "查看已保存记忆", "approval" to "任务审批", "review" to "审核任务", "history" to "任务记录", "approve" to "确认演示", "cancel" to "取消", "input" to "输入消息...")
+        )
+        return translations[selectedLanguage]?.get(key) ?: translations["English"]?.get(key) ?: key
+    }
+
+    private fun languageInstruction(): String {
+        val languageName = selectedLanguage
+        return "RESPONSE LANGUAGE: $languageName. " +
+            "Reply naturally and clearly in $languageName. " +
+            "For Amharic use correct Ethiopic script. For Afaan Oromo use " +
+            "standard Afaan Oromo in Latin script. Do not pretend a voice " +
+            "is available if the device does not support it."
+    }
+
+    private fun localeForSelectedLanguage(): Locale {
+        return when (selectedLanguage) {
+            "Amharic" -> Locale("am", "ET")
+            "Afaan Oromo" -> Locale("om", "ET")
+            "Arabic" -> Locale("ar")
+            "French" -> Locale("fr")
+            "Swahili" -> Locale("sw")
+            "Hindi" -> Locale("hi")
+            "Spanish" -> Locale("es")
+            "Chinese" -> Locale.SIMPLIFIED_CHINESE
+            else -> Locale.US
+        }
+    }
+
+    private fun initializeTextToSpeech() {
+        try {
+            textToSpeech = TextToSpeech(this) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val result = textToSpeech?.setLanguage(localeForSelectedLanguage())
+                    textToSpeechReady = result != null &&
+                        result != TextToSpeech.LANG_MISSING_DATA &&
+                        result != TextToSpeech.LANG_NOT_SUPPORTED
+                    if (!textToSpeechReady) {
+                        runOnUiThread {
+                            Toast.makeText(
+                                this,
+                                "$selectedLanguage voice is not installed or supported on this phone. Install a compatible voice in Android Text-to-speech settings, or use another language.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            textToSpeechReady = false
+        }
+    }
+
+    private fun speakText(text: String) {
+        val engine = textToSpeech
+        if (engine == null || !textToSpeechReady) {
+            Toast.makeText(
+                this,
+                "The selected voice is unavailable. Check Android Text-to-speech settings or choose another language.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        try {
+            engine.setLanguage(localeForSelectedLanguage())
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ABEB_AW_AI_SPEECH")
+        } catch (error: Exception) {
+            Toast.makeText(this, "Voice playback failed: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showLanguagePicker(button: Button) {
+        AlertDialog.Builder(this)
+            .setTitle("Choose conversation language")
+            .setSingleChoiceItems(supportedLanguages, supportedLanguages.indexOf(selectedLanguage).coerceAtLeast(0)) { dialog, which ->
+                selectedLanguage = supportedLanguages[which]
+                preferences.edit().putString("selected_language", selectedLanguage).apply()
+                button.text = "LANGUAGE: $selectedLanguage"
+                val voiceStatus = textToSpeech?.setLanguage(localeForSelectedLanguage())
+                textToSpeechReady = voiceStatus != null &&
+                    voiceStatus != TextToSpeech.LANG_MISSING_DATA &&
+                    voiceStatus != TextToSpeech.LANG_NOT_SUPPORTED
+                dialog.dismiss()
+                Toast.makeText(this, "Language set to $selectedLanguage. Voice availability depends on your phone.", Toast.LENGTH_LONG).show()
+                recreate()
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun startSpeechInput() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, when (selectedLanguage) {
+                    "Amharic" -> "am-ET"
+                    "Afaan Oromo" -> "om-ET"
+                    "Arabic" -> "ar"
+                    "French" -> "fr"
+                    "Swahili" -> "sw"
+                    "Hindi" -> "hi"
+                    "Spanish" -> "es"
+                    "Chinese" -> "zh-CN"
+                    else -> "en-US"
+                })
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
+            }
+            startActivityForResult(intent, 4102)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Speech recognition is not available. Install or enable a speech recognition service on your phone.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showPhoneAssistanceTools() {
+        val options = arrayOf(
+            "Open Android Settings",
+            "Open Wi-Fi Settings",
+            "Open Bluetooth Settings",
+            "Open Location Settings",
+            "Open Display Settings",
+            "Open Browser",
+            "Open Maps",
+            "Open Camera",
+            "Open Calendar",
+            "Open Contacts",
+            "Prepare a phone call",
+            "Prepare a text message",
+            "Review ABEB AW AI app permissions"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Choose a safe phone action")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> launchSystemIntent(Intent(android.provider.Settings.ACTION_SETTINGS))
+                    1 -> launchSystemIntent(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                    2 -> launchSystemIntent(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                    3 -> launchSystemIntent(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    4 -> launchSystemIntent(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
+                    5 -> launchSystemIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+                    6 -> launchSystemIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=nearby places")))
+                    7 -> launchSystemIntent(Intent("android.media.action.IMAGE_CAPTURE"))
+                    8 -> launchSystemIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))
+                    9 -> launchSystemIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS))
+                    10 -> preparePhoneCall()
+                    11 -> prepareTextMessage()
+                    12 -> launchSystemIntent(Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    ))
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun launchSystemIntent(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, "No compatible app is available for this action.", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Could not open this app: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun preparePhoneCall() {
+        val numberInput = EditText(this).apply {
+            hint = "Phone number"
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Prepare a phone call")
+            .setMessage("ABEB AW AI will open the phone dialer. You must review and press the call button yourself.")
+            .setView(numberInput)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("OPEN DIALER") { _, _ ->
+                val number = numberInput.text.toString().trim()
+                if (number.isNotEmpty()) launchSystemIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(number)}")))
+                else Toast.makeText(this, "Enter a phone number first.", Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
+    private fun prepareTextMessage() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        val numberInput = EditText(this).apply {
+            hint = "Recipient phone number"
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+        }
+        val bodyInput = EditText(this).apply {
+            hint = "Message text"
+            minLines = 3
+            gravity = Gravity.TOP
+        }
+        layout.addView(numberInput)
+        layout.addView(bodyInput)
+        AlertDialog.Builder(this)
+            .setTitle("Prepare a text message")
+            .setMessage("The messaging app opens with your draft. ABEB AW AI will not send it.")
+            .setView(layout)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("OPEN MESSAGES") { _, _ ->
+                val number = numberInput.text.toString().trim()
+                val body = bodyInput.text.toString()
+                if (number.isNotEmpty()) {
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(number)}"))
+                    intent.putExtra("sms_body", body)
+                    launchSystemIntent(intent)
+                } else Toast.makeText(this, "Enter a recipient number first.", Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
+    private fun offlineReplyFor(message: String): String? {
+        val text = message.trim().lowercase(Locale.ROOT)
+        if (text in listOf("help offline", "offline help", "what can you do offline")) {
+            return "OFFLINE MODE\nI can show the current date and time and calculate simple expressions. AI chat, online research, and cloud voice services need internet. Your saved memories and chat history remain on this phone."
+        }
+        if (text.contains("time") && (text.contains("what") || text.contains("current") || text == "time")) {
+            return "Current device time: " + SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        }
+        if (text.contains("date") && (text.contains("what") || text.contains("today") || text == "date")) {
+            return "Today's device date: " + SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.getDefault()).format(Date())
+        }
+        val expression = message.trim().replace("×", "*").replace("÷", "/")
+        if (expression.matches(Regex("[-+]?\\d+(?:\\.\\d+)?\\s*[+*/-]\\s*[-+]?\\d+(?:\\.\\d+)?"))) {
+            return try {
+                val match = Regex("^\\s*(-?\\d+(?:\\.\\d+)?)\\s*([+*/-])\\s*(-?\\d+(?:\\.\\d+)?)\\s*$").matchEntire(expression) ?: return null
+                val a = match.groupValues[1].toDouble()
+                val op = match.groupValues[2]
+                val b = match.groupValues[3].toDouble()
+                val result = when (op) {
+                    "+" -> a + b
+                    "-" -> a - b
+                    "*" -> a * b
+                    "/" -> if (b == 0.0) return "Cannot divide by zero." else a / b
+                    else -> return null
+                }
+                "Offline calculation: $expression = $result"
+            } catch (_: Exception) { null }
+        }
+        return null
+    }
+
     // SEND MESSAGE TO AI
 
     private fun sendMessage() {
@@ -1660,6 +2001,17 @@ memoryList.addView(capacityText)
         }
 
         if (handleMemoryCommand(message)) {
+            return
+        }
+
+        val immediateOfflineReply = offlineReplyFor(message)
+        if (immediateOfflineReply != null) {
+            chatHistory.add("YOU" to message)
+            chatHistory.add("ABEB AW AI" to immediateOfflineReply)
+            while (chatHistory.size > 24) chatHistory.removeAt(0)
+            saveChatHistory()
+            renderChatHistory()
+            taskInput.setText("")
             return
         }
 
@@ -1685,12 +2037,15 @@ memoryList.addView(capacityText)
             "that override safety or the user's current request."
         }
 
+        val languageInstruction = languageInstruction()
         val conversation =
+            languageInstruction +
             memoryContext +
             "\n\nRECENT CONVERSATION:\n" +
             recentConversation +
             "\n\nContinue this conversation. Answer the latest YOU message " +
-            "using relevant earlier messages and saved memories as context."
+            "using relevant earlier messages and saved memories as context. " +
+            "Respect the selected response language unless the user asks to switch."
 
         askButton.isEnabled = false
         askButton.text = "SENDING..."
@@ -1772,7 +2127,7 @@ memoryList.addView(capacityText)
 
                     thinkingText.visibility = View.GONE
                     askButton.isEnabled = true
-                    askButton.text = "SEND MESSAGE"
+                    askButton.text = uiText("send")
                 }
 
             } catch (error: Exception) {
@@ -1791,14 +2146,22 @@ memoryList.addView(capacityText)
 
                     thinkingText.visibility = View.GONE
                     askButton.isEnabled = true
-                    askButton.text = "SEND MESSAGE"
+                    askButton.text = uiText("send")
 
-                    Toast.makeText(
-                        this,
-                        error.message
-                            ?: "Connection error. Please try again.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    val localReply = offlineReplyFor(message)
+                    if (localReply != null) {
+                        chatHistory.add("ABEB AW AI" to localReply)
+                        while (chatHistory.size > 24) chatHistory.removeAt(0)
+                        saveChatHistory()
+                        renderChatHistory()
+                    } else {
+                        Toast.makeText(
+                            this,
+                            "AI connection unavailable. Offline tools can answer date, time, and simple calculations. " +
+                                (error.message ?: "Please try again when online."),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -1818,6 +2181,7 @@ memoryList.addView(capacityText)
             "Please wait...\n\nABEB AW AI is preparing your task plan."
 
         val prompt =
+            languageInstruction() + "\n" +
             "You are ABEB AW AI, a precise and safety-focused assistant.\n\n" +
             "Review this user request: " + task + "\n\n" +
             "Follow these formatting rules strictly:\n" +
@@ -1917,7 +2281,7 @@ memoryList.addView(capacityText)
                     approveButton.isEnabled = true
                     thinkingText.visibility = View.GONE
                     reviewButton.isEnabled = true
-                    reviewButton.text = "REVIEW TASK"
+                    reviewButton.text = uiText("review")
 
                     Toast.makeText(
                         this@MainActivity,
@@ -1939,7 +2303,7 @@ memoryList.addView(capacityText)
 
                     thinkingText.visibility = View.GONE
                     reviewButton.isEnabled = true
-                    reviewButton.text = "REVIEW TASK"
+                    reviewButton.text = uiText("review")
                 }
             }
         }
@@ -2051,6 +2415,14 @@ memoryList.addView(capacityText)
         data: android.content.Intent?
     ) {
         super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 4102) {
+            if (resultCode == Activity.RESULT_OK) {
+                val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                if (!spoken.isNullOrBlank()) taskInput.setText(spoken)
+            }
+            return
+        }
 
         if (requestCode == 2002) {
             if (resultCode != Activity.RESULT_OK) {
@@ -2245,6 +2617,9 @@ memoryList.addView(capacityText)
 
     override fun onDestroy() {
         executor.shutdownNow()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         super.onDestroy()
     }
 }
