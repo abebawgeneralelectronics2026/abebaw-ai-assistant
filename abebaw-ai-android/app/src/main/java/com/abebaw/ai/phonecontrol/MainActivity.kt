@@ -836,23 +836,26 @@ var newestFirst = true
             text = "IMPORT & RESTORE"
             textSize = 13f
         }
+        // This callback lets the sort button refresh the list after
+        // updateMemoryResults has been declared below.
+        var refreshMemoryResults: (String) -> Unit = {}
+
         val sortButton = Button(this).apply {
-    text = "SORT: NEWEST FIRST"
-    textSize = 13f
+            text = "SORT: NEWEST FIRST"
+            textSize = 13f
 
-    setOnClickListener {
-        newestFirst = !newestFirst
+            setOnClickListener {
+                newestFirst = !newestFirst
 
-        text = if (newestFirst) {
-            "SORT: NEWEST FIRST"
-        } else {
-            "SORT: OLDEST FIRST"
+                text = if (newestFirst) {
+                    "SORT: NEWEST FIRST"
+                } else {
+                    "SORT: OLDEST FIRST"
+                }
+
+                refreshMemoryResults(searchInput.text.toString())
+            }
         }
-
-        searchInput.text =
-            searchInput.text
-    }
-}
         val memoryList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -1189,6 +1192,11 @@ memoryList.addView(capacityText)
             }
         }
 
+        // Connect the sort button to the completed list-refresh function.
+        refreshMemoryResults = { query ->
+            updateMemoryResults(query)
+        }
+
         // EXPORT MEMORIES WITH THEIR ORIGINAL CREATION DATES
 
         exportButton.setOnClickListener {
@@ -1201,17 +1209,23 @@ memoryList.addView(capacityText)
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
+                val backupCreatedAt = System.currentTimeMillis()
+
                 val exportText = buildString {
-                    append("ABEB AW AI\n")
-                    append("SAVED MEMORIES BACKUP\n")
-                    append("Total memories: ${longTermMemories.size}\n\n")
+                    append("ABEB AW AI\\n")
+                    append("SAVED MEMORIES BACKUP\\n")
+                    append("BACKUP_VERSION: 2\\n")
+                    append("BACKUP_CREATED_AT: ")
+                    append(backupCreatedAt)
+                    append("\\n")
+                    append("Total memories: ${longTermMemories.size}\\n\\n")
 
                     longTermMemories.forEachIndexed { index, memory ->
                         append("${index + 1}. ")
                         append(memory)
-                        append("\nCREATED_AT: ")
+                        append("\\nCREATED_AT: ")
                         append(longTermMemoryDates[index])
-                        append("\n\n")
+                        append("\\n\\n")
                     }
                 }
 
@@ -1426,29 +1440,19 @@ memoryList.addView(capacityText)
                 return true
             }
 
-            if (longTermMemories.any {
-                    it.equals(memory, ignoreCase = true)
-                }) {
+            ensureMemoryDateAlignment()
+
+            val alreadySaved = longTermMemories.any {
+                it.trim().equals(memory.trim(), ignoreCase = true)
+            }
+
+            if (alreadySaved) {
                 addLocalExchange(
                     message,
-                    "I already have this information saved."
+                    "This memory is already saved. No duplicate was added."
                 )
                 return true
             }
-
-            ensureMemoryDateAlignment()
-val alreadySaved = longTermMemories.any {
-    it.trim().equals(memory.trim(), ignoreCase = true)
-}
-
-if (alreadySaved) {
-    addLocalExchange(
-        message,
-        "This memory is already saved. No duplicate was added."
-    )
-
-    return true
-}
             if (longTermMemories.size >= 30) {
     addLocalExchange(
         message,
