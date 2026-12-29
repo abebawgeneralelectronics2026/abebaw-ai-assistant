@@ -7,8 +7,7 @@ android {
     namespace = "com.abebaw.ai.phonecontrol"
     compileSdk = 36
 
-    defaultConfig {
-        applicationId = "com.abebaw.ai.phonecontrol"
+    defaultConfig {applicationId = "com.abebaw.ai.phonecontrol.abebaw2026"
         minSdk = 23
         targetSdk = 36
         versionCode = 2
